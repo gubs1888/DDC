@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useRef } from "react";
 import { Check, X, Plus } from "lucide-react";
+import { TimeField } from "./TimeField";
 export const Context = createContext(null),
   useApp = () => useContext(Context);
 export function Button({ icon: Icon, children, ...props }) {
@@ -32,6 +33,18 @@ export function Field({
   type = "text",
   ...props
 }) {
+  if (type === "time" && !options) {
+    return (
+      <TimeField
+        label={label}
+        value={value ?? ""}
+        onChange={onChange}
+        placeholder={label === "Bedtime" ? "23:00" : "07:00"}
+        align={label === "Bedtime" ? "right" : undefined}
+        required={props.required}
+      />
+    );
+  }
   const attr = {
     value: value ?? "",
     onChange: (e) => onChange(e.target.value),

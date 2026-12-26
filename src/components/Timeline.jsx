@@ -1,121 +1,7 @@
-import { useState, useRef, useEffect, useId } from "react";
-import { Pencil, Trash2, Clock } from "lucide-react";
+import { useState } from "react";
+import { Pencil, Trash2 } from "lucide-react";
 import { Button } from "./ui";
-
-const normalizeTime = (value) => {
-  const s = String(value || "").trim();
-  const m = s.match(/^(\d{1,2}):(\d{2})$/);
-  if (!m) return s;
-  const h = Number(m[1]),
-    min = Number(m[2]);
-  if (h < 0 || h > 23 || min < 0 || min > 59) return s;
-  return `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
-};
-
-const isTime = (value) => /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
-
-const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"));
-const MINUTES = Array.from({ length: 12 }, (_, i) =>
-  String(i * 5).padStart(2, "0"),
-);
-
-function TimeField({ label, name, defaultValue, placeholder, align }) {
-  const inputId = useId();
-  const [val, setVal] = useState(defaultValue || "");
-  const [open, setOpen] = useState(false);
-  const wrapRef = useRef(null);
-  const norm = isTime(normalizeTime(val)) ? normalizeTime(val) : "";
-  const [curH, curM] = norm ? norm.split(":") : ["09", "00"];
-
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target))
-        setOpen(false);
-    };
-    const onKey = (e) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-
-  return (
-    <div className="field" ref={wrapRef}>
-      <label htmlFor={inputId}>{label}</label>
-      <div className="time-wrap">
-        <input
-          id={inputId}
-          type="text"
-          inputMode="numeric"
-          name={name}
-          className="time-input"
-          placeholder={placeholder}
-          value={val}
-          onChange={(e) => setVal(e.target.value)}
-          onBlur={() => setVal(normalizeTime(val))}
-          maxLength={5}
-          autoComplete="off"
-          required
-        />
-        <button
-          type="button"
-          className="time-btn"
-          aria-label={`Choose ${label.toLowerCase()} time`}
-          aria-expanded={open}
-          onClick={() => setOpen((x) => !x)}
-        >
-          <Clock />
-        </button>
-        {open && (
-          <div
-            className={align === "right" ? "time-pop right" : "time-pop"}
-            role="dialog"
-            aria-label={`${label} picker`}
-          >
-            <div className="time-col">
-              <span className="time-col-head">Hr</span>
-              <div className="time-list">
-                {HOURS.map((h) => (
-                  <button
-                    type="button"
-                    key={h}
-                    className={curH === h ? "selected" : ""}
-                    onClick={() => setVal(`${h}:${curM}`)}
-                  >
-                    {h}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="time-col">
-              <span className="time-col-head">Min</span>
-              <div className="time-list">
-                {MINUTES.map((m) => (
-                  <button
-                    type="button"
-                    key={m}
-                    className={curM === m ? "selected" : ""}
-                    onClick={() => {
-                      setVal(`${curH}:${m}`);
-                      setOpen(false);
-                    }}
-                  >
-                    {m}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
+import { TimeField, normalizeTime, isTime } from "./TimeField";
 
 function BlockForm({ initial, save, cancel }) {
   const [error, setError] = useState("");
@@ -159,6 +45,7 @@ function BlockForm({ initial, save, cancel }) {
           name="from"
           placeholder="09:00"
           defaultValue={initial?.from}
+          required
         />
         <TimeField
           label="To"
@@ -166,6 +53,7 @@ function BlockForm({ initial, save, cancel }) {
           placeholder="10:00"
           defaultValue={initial?.to}
           align="right"
+          required
         />
       </div>
       {error && (
