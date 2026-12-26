@@ -3,13 +3,15 @@ import { useState } from "react";
 import { useTheme, tabTheme } from "../hooks/useTheme";
 import { ArrowRight, Trash2, LockKeyhole, X, Sun, Moon } from "lucide-react";
 import { Button, Field } from "../components/ui";
-import { login } from "../services/accounts";
+import { login, createAccount, normalize } from "../services/accounts";
 import {
   eraseLegacy,
   hasLegacy,
   readLegacy,
   backup,
+  validate,
 } from "../services/storage";
+import { exists } from "../services/workspaces";
 import Registration from "../components/Registration";
 
 function SignIn({ open }) {
@@ -172,8 +174,33 @@ export default function Account({ open, existing }) {
             <SignIn open={open} />
           )}
         </section>
-        <div className="mt-3 text-center">
-          <a className="mr-4" href="/about" target="_blank" rel="noopener">
+        <div className="mt-3 text-center row wrap justify-center">
+          <label className="import-button subtle text-xs">
+            Restore from backup
+            <input
+              type="file"
+              accept=".json,application/json"
+              onChange={async (e) => {
+                const file = e.target.files[0];
+                e.target.value = "";
+                if (!file) return;
+                try {
+                  const data = validate(JSON.parse(await file.text()));
+                  const base = normalize(
+                    data.settings?.name?.replace(/[^a-zA-Z0-9._-]/g, "") ||
+                      "restored",
+                  );
+                  let user = base.length >= 3 ? base.slice(0, 24) : "restored";
+                  let n = 1;
+                  while (await exists(user)) user = `${base.slice(0, 20)}-${n++}`;
+                  open(await createAccount(user, null, data));
+                } catch {
+                  warn("Invalid backup file. Could not restore.");
+                }
+              }}
+            />
+          </label>
+          <a href="/about" target="_blank" rel="noopener">
             How DDC works
           </a>
           <Privacy />

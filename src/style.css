@@ -365,6 +365,9 @@ nav .active svg {
 }
 
 .badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
   font-family: var(--mono);
   font-size: 12px;
   font-weight: 500;
@@ -372,7 +375,7 @@ nav .active svg {
   background: var(--soft);
   border: 1px solid var(--line);
   border-radius: var(--r-sm);
-  padding: 2px 8px;
+  padding: 0 9px;
 }
 
 .priority b {
@@ -517,21 +520,6 @@ article {
   font-family: var(--mono);
   font-size: 12px;
   color: var(--muted);
-}
-
-.date {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: -14px 0 20px;
-  font-family: var(--mono);
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.date svg {
-  width: 14px;
-  height: 14px;
 }
 
 /* Summary Strip */
@@ -1136,6 +1124,11 @@ progress::-webkit-progress-bar {
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
 }
 
+.time-pop.right {
+  left: auto;
+  right: 0;
+}
+
 .time-col {
   display: flex;
   flex-direction: column;
@@ -1176,6 +1169,146 @@ progress::-webkit-progress-bar {
   background: var(--tint);
   color: var(--accent);
   font-weight: 600;
+}
+
+/* Navigation group headers */
+.nav-group {
+  display: block;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--faint);
+  padding: 14px 10px 4px;
+}
+
+.mini .nav-group {
+  display: none;
+}
+
+@media (max-width: 980px) {
+  .nav-group {
+    display: none;
+  }
+}
+
+/* Reusable compact buttons & choice chips */
+.mini-btn {
+  padding: 4px 10px;
+  min-height: 28px;
+  font-size: 12px;
+}
+
+.choice {
+  padding: 4px 11px;
+  min-height: 28px;
+  font-size: 12px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line-strong);
+  background: var(--card);
+  color: var(--muted);
+}
+
+.choice:hover {
+  color: var(--ink);
+  background: var(--soft);
+}
+
+.choice.active,
+.badge.active {
+  background: var(--tint);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 550;
+}
+
+/* First-visit welcome card */
+.welcome-card {
+  background: var(--card);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+}
+
+.welcome-eyebrow {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--accent);
+  font-weight: 600;
+  margin-bottom: 3px;
+}
+
+.welcome-foot {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  justify-content: space-between;
+}
+
+.welcome-foot button {
+  font-size: 12px;
+  min-height: 24px;
+}
+
+/* Comeback & backup banners */
+.comeback-banner,
+.backup-banner {
+  background: var(--card);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  padding: 14px 18px;
+}
+
+.comeback-banner strong,
+.backup-banner strong {
+  font-size: 13.5px;
+  color: var(--ink);
+}
+
+.comeback-banner p,
+.backup-banner p {
+  font-size: 12.5px;
+  margin-top: 2px;
+}
+
+/* Rest days & paused habits */
+.rest-note {
+  font-size: 12.5px;
+  padding: 7px 10px;
+  border-radius: var(--r-sm);
+  background: var(--tint);
+  color: var(--accent);
+  border: 1px solid var(--line);
+}
+
+.paused-list {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.empty-inline {
+  padding: 12px 14px;
+  border-radius: var(--r-sm);
+  background: var(--bg);
+  border: 1px dashed var(--line-strong);
+}
+
+.empty-inline p {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.account-actions {
+  gap: 10px;
+}
+
+.account-actions > button {
+  justify-content: flex-start;
+}
+
+.account-actions > button.danger {
+  border-color: color-mix(in srgb, var(--danger) 35%, var(--line));
 }
 
 .slot {

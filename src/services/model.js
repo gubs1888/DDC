@@ -30,6 +30,7 @@ export function clock(zone, now = new Date()) {
   };
 }
 export const id = () => crypto.randomUUID();
+export const OPTIONAL_TARGETS = ["wake", "study", "screen", "exercise"];
 export const habits = [
   "Wake up on time",
   "Complete study targets",
@@ -50,12 +51,13 @@ export function fresh() {
       threshold: 80,
       category: "Personal",
       duration: 25,
-      wake: "07:00",
+      wake: "",
       bed: "23:00",
-      study: 4,
-      screen: 2,
-      exercise: 30,
+      study: "",
+      screen: "",
+      exercise: "",
       reminder: "20:00",
+      useCase: "study",
     },
     categories: [
       "Academics",
@@ -83,32 +85,36 @@ export function rows(db, date) {
   return (
     db.records[date]?.rows ??
     db.habits
-      .filter((h) => !h.archived)
+      .filter((h) => !h.archived && !h.paused)
       .map(({ id, title }) => ({ id, title, state: "Pending" }))
   );
 }
 export function score(db, date) {
   const r = rows(db, date),
     done = r.filter((h) => h.state === "Completed").length,
-    total = r.length;
-  const recorded = !!db.records[date]?.tracked && total > 0;
+    total = r.length,
+    rest = !!db.records[date]?.rest;
+  const recorded = !rest && !!db.records[date]?.tracked && total > 0;
   const percent = total ? (100 * done) / total : 0;
   return {
     done,
     total,
+    rest,
     recorded,
     percent,
-    label: !total
-      ? "No active habits"
-      : percent === 100
-        ? "Excellent"
-        : percent >= 600 / 7
-          ? "Very Good"
-          : percent >= 500 / 7
-            ? "Good"
-            : percent >= 400 / 7
-              ? "Needs Improvement"
-              : "Requires Attention",
+    label: rest
+      ? "Rest day"
+      : !total
+        ? "No active habits"
+        : percent === 100
+          ? "Excellent"
+          : percent >= 600 / 7
+            ? "Very Good"
+            : percent >= 500 / 7
+              ? "Good"
+              : percent >= 400 / 7
+                ? "Needs Improvement"
+                : "Requires Attention",
   };
 }
 export function streak(db, today, start = "0000", end = today) {
@@ -118,6 +124,10 @@ export function streak(db, today, start = "0000", end = today) {
   for (const d of Object.keys(db.records).sort()) {
     if (d < start || d > end || d > today) continue;
     const s = score(db, d);
+    if (s.rest) {
+      if (last && shift(last, 1) === d) last = d;
+      continue;
+    }
     if (!s.recorded || s.percent < db.settings.threshold) continue;
     current = last && shift(last, 1) === d ? current + 1 : 1;
     longest = Math.max(longest, current);
@@ -127,6 +137,20 @@ export function streak(db, today, start = "0000", end = today) {
     current: last === today || last === shift(today, -1) ? current : 0,
     longest,
   };
+}
+export function consistency(db, today, days = 7) {
+  let hit = 0,
+    restDays = 0;
+  for (let i = 0; i < days; i++) {
+    const d = shift(today, -i);
+    const s = score(db, d);
+    if (s.rest) {
+      restDays++;
+      continue;
+    }
+    if (s.recorded && s.percent >= db.settings.threshold) hit++;
+  }
+  return { hit, total: Math.max(0, days - restDays), restDays };
 }
 export function occurs(r, d) {
   if (!r.enabled || r.archived || d < r.date) return false;
@@ -170,7 +194,7 @@ export function advance(db, today) {
   let d = db.last && db.last < today ? db.last : today;
   for (; d <= today; d = shift(d, 1)) {
     db.records[d] ??= { rows: rows(db, d), tracked: false };
-    if (d < today)
+    if (d < today && !db.records[d].rest)
       for (const h of db.records[d].rows)
         if (h.state === "Pending") h.state = "Missed";
     materialize(db, d);

@@ -401,7 +401,7 @@ try {
   await click("Create my account");
   await click("Skip for now");
   await page.getByText("No tasks yet").waitFor();
-  assert.equal((await data()).habits.length, 7);
+  assert.equal((await data()).habits.length, 0);
   await go("settings");
   await click("Sign out");
   await page.getByLabel("Username").fill("no-password");
@@ -422,8 +422,8 @@ try {
   await click("Create my account");
   await click("Skip for now");
   await page.getByText("No tasks yet").waitFor();
-  assert.equal((await data()).habits.length, 7);
-  assert.equal((await data()).categories.length, 8);
+  assert.equal((await data()).habits.length, 0);
+  assert.equal((await data()).categories.length, 1);
   assert.deepEqual(errors, []);
   console.log("Browser checks passed");
 } finally {

@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useId } from "react";
 import { Pencil, Trash2, Clock } from "lucide-react";
 import { Button } from "./ui";
 
@@ -19,7 +19,8 @@ const MINUTES = Array.from({ length: 12 }, (_, i) =>
   String(i * 5).padStart(2, "0"),
 );
 
-function TimeField({ label, name, defaultValue, placeholder }) {
+function TimeField({ label, name, defaultValue, placeholder, align }) {
+  const inputId = useId();
   const [val, setVal] = useState(defaultValue || "");
   const [open, setOpen] = useState(false);
   const wrapRef = useRef(null);
@@ -45,10 +46,10 @@ function TimeField({ label, name, defaultValue, placeholder }) {
 
   return (
     <div className="field" ref={wrapRef}>
-      <label htmlFor={`time-${name}`}>{label}</label>
+      <label htmlFor={inputId}>{label}</label>
       <div className="time-wrap">
         <input
-          id={`time-${name}`}
+          id={inputId}
           type="text"
           inputMode="numeric"
           name={name}
@@ -71,7 +72,11 @@ function TimeField({ label, name, defaultValue, placeholder }) {
           <Clock />
         </button>
         {open && (
-          <div className="time-pop" role="dialog" aria-label={`${label} picker`}>
+          <div
+            className={align === "right" ? "time-pop right" : "time-pop"}
+            role="dialog"
+            aria-label={`${label} picker`}
+          >
             <div className="time-col">
               <span className="time-col-head">Hr</span>
               <div className="time-list">
@@ -160,6 +165,7 @@ function BlockForm({ initial, save, cancel }) {
           name="to"
           placeholder="10:00"
           defaultValue={initial?.to}
+          align="right"
         />
       </div>
       {error && (
@@ -209,9 +215,13 @@ export function Timeline({ blocks, wake, bed, change }) {
   return (
     <>
       <div className="timeline">
-        <small>
-          Wake {wake} · Sleep {bed}
-        </small>
+        {(wake || bed) && (
+          <small>
+            {[wake && `Wake ${wake}`, bed && `Sleep ${bed}`]
+              .filter(Boolean)
+              .join(" · ")}
+          </small>
+        )}
         {!blocks.length && (
           <p>Give your first study session a start and end time.</p>
         )}

@@ -116,7 +116,7 @@ export default function WorkspaceSetup({
         min="0"
         max="24"
         step="any"
-        required
+        placeholder="Optional"
         {...field("study")}
       />
       <details className="setup">
@@ -143,7 +143,6 @@ export default function WorkspaceSetup({
                 key={k}
                 label={label}
                 type={type || "number"}
-                required
                 min={type ? undefined : 0}
                 max={type ? undefined : k === "exercise" ? 1440 : 24}
                 step={type ? undefined : "any"}

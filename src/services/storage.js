@@ -1,4 +1,11 @@
-import { advance, clock, fresh, id, valid } from "./model.js";
+import {
+  advance,
+  clock,
+  fresh,
+  id,
+  valid,
+  OPTIONAL_TARGETS,
+} from "./model.js";
 const oldKeys = ["ddc-v3", "ddc2", "discipline-v1"];
 export const hasLegacy = () =>
   oldKeys.some((k) => localStorage.getItem(k) !== null);
@@ -151,11 +158,14 @@ export function validate(db) {
         }
     }
   }
+  if (db.settings.useCase === undefined) db.settings.useCase = "study";
   for (const [k, v] of Object.entries(fresh().settings))
     check(
-      typeof v === "number"
-        ? Number.isFinite(+db.settings[k])
-        : str(db.settings[k]),
+      OPTIONAL_TARGETS.includes(k)
+        ? str(db.settings[k]) || Number.isFinite(db.settings[k])
+        : typeof v === "number"
+          ? Number.isFinite(+db.settings[k])
+          : str(db.settings[k]),
     );
   if (db.timer)
     check(

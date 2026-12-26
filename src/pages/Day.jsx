@@ -4,6 +4,8 @@ import { format, parseISO } from "date-fns";
 import { Link, useNavigate } from "react-router-dom";
 import {
   Archive,
+  Pause,
+  Play,
   Pencil,
   Plus,
   X,
@@ -12,24 +14,56 @@ import {
 } from "lucide-react";
 import { Button, Field, Heading, Quick, Tick, useApp } from "../components/ui";
 import { Tasks, Routines, projected } from "../components/Tasks";
+import Privacy from "../components/Privacy";
+import { backup } from "../services/storage";
 import {
   id,
   rows,
   score,
   shift,
   streak,
+  consistency,
+  diff,
   tasksOn,
   hours,
 } from "../services/model";
+import { passwordless } from "../services/accounts";
+import { blankTask } from "../components/Tasks";
+import { useCases, applyUseCase } from "../config/useCases";
+
+export { useCases, applyUseCase };
 export function Discipline({ date, manage }) {
   const { db, update, today } = useApp(),
     r = rows(db, date),
-    s = score(db, date);
+    s = score(db, date),
+    paused = db.habits.filter((h) => !h.archived && h.paused);
   function mark(i, state) {
     update((b) => {
       const record = (b.records[date] ??= { rows: rows(b, date) });
+      record.rest = false;
       record.rows[i].state = r[i].state === state ? "Pending" : state;
       record.tracked = record.rows.some((h) => h.state !== "Pending");
+    });
+  }
+  function toggleRest() {
+    update((b) => {
+      const record = (b.records[date] ??= { rows: rows(b, date) });
+      record.rest = !record.rest;
+    });
+  }
+  function togglePause(h) {
+    update((b) => {
+      const target = b.habits.find((x) => x.id === h.id);
+      if (!target) return;
+      target.paused = !target.paused;
+      const a = b.records[today];
+      if (!a) return;
+      if (target.paused) {
+        a.rows = a.rows.filter((x) => x.id !== h.id);
+      } else if (!a.rows.some((x) => x.id === h.id)) {
+        a.rows.push({ id: h.id, title: h.title, state: "Pending" });
+      }
+      a.tracked = a.rows.some((x) => x.state !== "Pending");
     });
   }
   function change(h, archive) {
@@ -53,30 +87,54 @@ export function Discipline({ date, manage }) {
     <section>
       <div className="row mb-3">
         <h2 className="mr-auto">Daily discipline</h2>
+        <Button
+          className={s.rest ? "badge active" : "outline mini-btn"}
+          onClick={toggleRest}
+          title="Planned rest days don't break your streak"
+        >
+          {s.rest ? "Rest day on" : "Rest day"}
+        </Button>
         <strong className="badge">
-          {s.done} / {s.total}
+          {s.rest ? "Rest" : `${s.done} / ${s.total}`}
         </strong>
       </div>
       <details className="score-help">
         <summary>How scoring works</summary>
         <p>
-          Each completed habit earns one point. The total is the number of
-          active habits. Pending habits stay open until midnight. Missed habits
-          earn zero. Tasks are separate. Reach {db.settings.threshold}% for a
-          streak day.
+          Completed: <strong>{s.done}</strong> · Pending:{" "}
+          <strong>{r.filter((x) => x.state === "Pending").length}</strong> ·
+          Missed:{" "}
+          <strong>{r.filter((x) => x.state === "Missed").length}</strong>. Each
+          completed habit earns 1 point out of {s.total || 0} active habits.
+          Tasks are scored separately. Reach {db.settings.threshold}% for a
+          streak day; rest days protect your streak.
         </p>
       </details>
+      {s.rest && (
+        <p className="rest-note mb-2">
+          Planned rest day — your streak stays safe today.
+        </p>
+      )}
       {s.recorded && (
         <small className="mb-2">
           {s.label} · {r.filter((x) => x.state === "Pending").length} pending
         </small>
       )}
       {!r.length && (
-        <p className="mb-4">
-          {manage
-            ? "Add a habit below to start tracking."
-            : "No habits selected."}
-        </p>
+        <div className="empty-inline mb-3">
+          <p>
+            {manage
+              ? "Add a habit below to start tracking daily check-ins."
+              : "No habits added yet."}
+          </p>
+          {!manage && (
+            <div className="row wrap mt-2">
+              <Link className="outline mini-btn" to="/habits">
+                Add habits
+              </Link>
+            </div>
+          )}
+        </div>
       )}
       {r.map((h, i) => (
         <div
@@ -95,6 +153,11 @@ export function Discipline({ date, manage }) {
           </button>
           {manage && (
             <>
+              <Button
+                title="Pause habit"
+                icon={Pause}
+                onClick={() => togglePause(h)}
+              />
               <Button
                 title="Rename"
                 icon={Pencil}
@@ -120,6 +183,23 @@ export function Discipline({ date, manage }) {
           />
         </div>
       ))}
+      {manage && paused.length > 0 && (
+        <div className="mt-4 paused-list">
+          <small className="mb-2">Paused habits</small>
+          {paused.map((h) => (
+            <div className="row habit" key={h.id}>
+              <span className="flex-1 subtle">{h.title}</span>
+              <Button
+                className="outline mini-btn"
+                icon={Play}
+                onClick={() => togglePause(h)}
+              >
+                Resume
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
       {manage ? (
         <div className="mt-4">
           <Quick
@@ -132,7 +212,7 @@ export function Discipline({ date, manage }) {
               })
             }
           />
-          <p>
+          <p className="mt-2.5 text-xs">
             Check a habit for one point or choose × to mark it missed. Pending
             habits stay open until midnight.
           </p>
@@ -165,55 +245,235 @@ function Summary() {
     tasks = tasksOn(db, today),
     count = tasks.filter((t) => t.done).length,
     pct = Math.round((100 * count) / (tasks.length || 1)),
-    n = streak(db, today).current;
+    st = streak(db, today),
+    n = st.current,
+    c7 = consistency(db, today, 7),
+    isFresh =
+      !tasks.length &&
+      !Object.values(db.records).some((rec) => rec.tracked || rec.rest);
   return (
     <section className="stats">
       <div>
-        <div className="progress-ring" style={{ "--p": pct + "%" }}>
-          <b>{pct}%</b>
-        </div>
+        {tasks.length > 0 ? (
+          <div className="progress-ring" style={{ "--p": pct + "%" }}>
+            <b>{pct}%</b>
+          </div>
+        ) : null}
         <div>
           <p>Task progress</p>
-          <strong>
-            {count} of {tasks.length} done
-          </strong>
-          <small>{tasks.length - count} remaining</small>
+          {tasks.length > 0 ? (
+            <>
+              <strong>
+                {count} of {tasks.length} done
+              </strong>
+              <small>{tasks.length - count} remaining</small>
+            </>
+          ) : (
+            <small>Add a task to track progress</small>
+          )}
         </div>
       </div>
       <div>
         <div className="grow">
           <p>Discipline score</p>
-          <strong>
-            {s.total ? (
-              <>
+          {s.rest ? (
+            <>
+              <strong>Rest day</strong>
+              <small>Streak protected</small>
+            </>
+          ) : s.total && !isFresh ? (
+            <>
+              <strong>
                 {s.done} <span>/ {s.total}</span>
-              </>
-            ) : (
-              <Link to="/habits" className="accent text-sm">
-                Add habits
-              </Link>
-            )}
-          </strong>
-          <div className="segments">
-            {rows(db, today).map((h, i) => (
-              <i key={i} className={h.state} />
-            ))}
-          </div>
+              </strong>
+              <div className="segments">
+                {rows(db, today).map((h, i) => (
+                  <i key={i} className={h.state} />
+                ))}
+              </div>
+            </>
+          ) : s.total ? (
+            <small>Check off a habit to score today</small>
+          ) : (
+            <Link to="/habits" className="accent text-xs">
+              Add habits
+            </Link>
+          )}
         </div>
       </div>
       <div>
-        <span className="streak-num">{n}</span>
+        {n > 0 && <span className="streak-num">{n}</span>}
         <div>
-          <p>Current streak</p>
-          <strong>
-            {n} day{n === 1 ? "" : "s"}
-          </strong>
-          <small>
-            {n
-              ? "Best · " + streak(db, today).longest + " days"
-              : "Reach " + db.settings.threshold + "% to start"}
-          </small>
+          <p>Streak & consistency</p>
+          {n > 0 || c7.hit > 0 ? (
+            <>
+              <strong>
+                {n} day{n === 1 ? "" : "s"}
+              </strong>
+              <small>
+                {c7.hit} of last {c7.total} days
+                {st.longest > n ? ` · Best ${st.longest}` : ""}
+              </small>
+            </>
+          ) : (
+            <small>Hit {db.settings.threshold}% once to start</small>
+          )}
         </div>
+      </div>
+    </section>
+  );
+}
+
+function WelcomeCard() {
+  const { db, today, update } = useApp();
+  if (!db.settings.showWelcome) return null;
+  const activeUse = db.settings.useCase || "study";
+  return (
+    <section className="welcome-card mb-4" aria-label="Quick start">
+      <div className="row wrap mb-3">
+        <div className="grow">
+          <small className="welcome-eyebrow">Quick start</small>
+          <h2>What’s one thing you want to do today?</h2>
+        </div>
+        <Button
+          className="outline mini-btn"
+          onClick={() => update((b) => (b.settings.showWelcome = false))}
+        >
+          Skip
+        </Button>
+      </div>
+      <Quick
+        placeholder="e.g. Finish chapter 3 notes"
+        add={(title) =>
+          update((b) => {
+            b.tasks.push({ ...blankTask(b, today), title });
+            b.settings.showWelcome = false;
+          })
+        }
+      />
+      <div className="row wrap mt-3">
+        <small className="mr-1">What will you use this for?</small>
+        {useCases.map(([id, label]) => (
+          <Button
+            key={id}
+            className={activeUse === id ? "choice active" : "choice"}
+            onClick={() => update((b) => applyUseCase(b, id))}
+          >
+            {label}
+          </Button>
+        ))}
+      </div>
+      <div className="row wrap mt-3 welcome-foot">
+        <small>
+          {passwordless()
+            ? "Saved locally in this browser (unencrypted until you add a password in Settings)."
+            : "Saved and encrypted locally in this browser."}
+        </small>
+        <Privacy />
+      </div>
+    </section>
+  );
+}
+
+function ComebackBanner() {
+  const { db, today, update } = useApp();
+  const overdue = db.tasks.filter(
+    (t) => !t.deleted && !t.done && !t.missed && t.date < today,
+  );
+  if (!overdue.length || db.settings.comebackDismissed === today) return null;
+  return (
+    <section
+      className="row wrap comeback-banner mb-4"
+      role="status"
+      aria-label="Unfinished tasks"
+    >
+      <div className="grow">
+        <strong>
+          Welcome back — {overdue.length} unfinished task
+          {overdue.length === 1 ? "" : "s"} from earlier
+        </strong>
+        <p>Clear your backlog in one tap or keep them for review.</p>
+      </div>
+      <div className="row wrap">
+        <Button
+          className="primary mini-btn"
+          onClick={() =>
+            update((b) => {
+              for (const t of b.tasks)
+                if (!t.deleted && !t.done && !t.missed && t.date < today)
+                  t.date = today;
+            })
+          }
+        >
+          Move all to today
+        </Button>
+        <Button
+          className="outline mini-btn"
+          onClick={() =>
+            update((b) => {
+              for (const t of b.tasks)
+                if (!t.deleted && !t.done && !t.missed && t.date < today)
+                  t.missed = true;
+            })
+          }
+        >
+          Drop all
+        </Button>
+        <Button
+          className="mini-btn"
+          onClick={() => update((b) => (b.settings.comebackDismissed = today))}
+        >
+          Keep
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+function BackupReminder() {
+  const { db, today, update } = useApp();
+  const count =
+    db.tasks.filter((t) => !t.deleted).length +
+    db.sessions.length +
+    Object.values(db.records).filter((r) => r.tracked).length;
+  const last = db.settings.lastBackup;
+  const stale = !last || diff(today, last) >= 7;
+  if (
+    count < 5 ||
+    !stale ||
+    (db.settings.backupDismissed && diff(today, db.settings.backupDismissed) < 7)
+  )
+    return null;
+  return (
+    <section
+      className="row wrap backup-banner mb-4"
+      role="status"
+      aria-label="Backup reminder"
+    >
+      <div className="grow">
+        <strong>Protect your records</strong>
+        <p>
+          {last
+            ? `Last backup was ${diff(today, last)} days ago (${last}).`
+            : "You have data worth keeping. Export a backup copy."}
+        </p>
+      </div>
+      <div className="row">
+        <Button
+          className="outline mini-btn"
+          onClick={() => {
+            backup(db);
+            update((b) => (b.settings.lastBackup = today));
+          }}
+        >
+          Export backup
+        </Button>
+        <Button
+          className="mini-btn"
+          onClick={() => update((b) => (b.settings.backupDismissed = today))}
+        >
+          Later
+        </Button>
       </div>
     </section>
   );
@@ -318,6 +578,9 @@ export function Today() {
           Add task
         </Button>
       </Heading>
+      <WelcomeCard />
+      <ComebackBanner />
+      <BackupReminder />
       <NextAction />
       {show("summary") && <Summary />}
       <div className={sidebar ? "dashboard" : "stack"}>

@@ -31,7 +31,12 @@ export default function Personalize({ account, open, exit }) {
     try {
       const db = intent === "legacy" ? readLegacy() : fresh();
       db.settings.name = account.settings.name;
-      if (intent === "skip") db.settings = { ...account.settings };
+      if (intent === "skip") {
+        db.settings = { ...account.settings };
+        db.habits = [];
+        db.categories = ["Other"];
+        db.settings.category = "Other";
+      }
       if (intent === "custom") {
         db.habits = habits.map(
           (title) =>

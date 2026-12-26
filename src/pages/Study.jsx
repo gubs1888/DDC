@@ -205,9 +205,26 @@ export function Study() {
             />
 
             {!db.subjects.length && (
-              <p>
-                Add your first subject to track topics, revision and exam dates.
-              </p>
+              <div className="empty-inline">
+                <p>
+                  Organize your syllabus by subject, module, and topic — track
+                  revision, PYQs, and exam countdowns in one place.
+                </p>
+                <Button
+                  className="outline mini-btn mt-2"
+                  onClick={() =>
+                    update((b) =>
+                      b.subjects.push({
+                        id: id(),
+                        title: "Sample Subject",
+                        modules: [],
+                      }),
+                    )
+                  }
+                >
+                  Try with a sample subject
+                </Button>
+              </div>
             )}
             <Quick
               placeholder="Add subject"
@@ -301,10 +318,33 @@ export function Goals() {
     <>
       <Heading title="Goals" />
       {!db.goals.length && (
-        <p className="mb-4">
-          Choose a measurable goal, such as solving 20 practice problems. Add it
-          below to set a deadline and link tasks.
-        </p>
+        <section className="mb-4 empty-inline">
+          <p>
+            Set measurable targets — like finishing 20 practice problems or
+            reading 4 chapters — with milestones and linked tasks.
+          </p>
+          <Button
+            className="outline mini-btn mt-2"
+            onClick={() =>
+              update((b) =>
+                b.goals.push({
+                  id: id(),
+                  title: "Complete first weekly target",
+                  start: today,
+                  end: today,
+                  category: b.settings.category,
+                  period: "Weekly",
+                  target: 5,
+                  current: 0,
+                  milestones: [],
+                  links: [],
+                }),
+              )
+            }
+          >
+            Add a sample goal
+          </Button>
+        </section>
       )}
       <section className="mb-4">
         <Quick

@@ -9,6 +9,7 @@ import {
   shift,
   score,
   streak,
+  consistency,
   elapsed,
   finish,
   occurs,
@@ -198,4 +199,67 @@ test("large workspaces, queued writes, stale tabs and passwordless deletion", as
   await assert.rejects(deleteAccount("wrong"));
   await deleteAccount("large");
   assert.equal(await read("large"), null);
+});
+
+test("rest days protect streaks and prevent midnight auto-miss", () => {
+  const b = sample(7);
+  const restDay = shift(d, 1);
+  const dayAfter = shift(d, 2);
+  advance(b, restDay);
+  b.records[restDay].rest = true;
+  advance(b, dayAfter);
+  assert.equal(score(b, restDay).rest, true);
+  assert.equal(rows(b, restDay)[0].state, "Pending");
+  b.records[dayAfter].tracked = true;
+  rows(b, dayAfter)
+    .slice(0, 7)
+    .forEach((h) => (h.state = "Completed"));
+  assert.equal(streak(b, dayAfter).current, 2);
+});
+
+test("consistency counts threshold hits and excludes rest days", () => {
+  const b = sample(7);
+  const restDay = shift(d, 1);
+  advance(b, restDay);
+  b.records[restDay].rest = true;
+  const c = consistency(b, restDay, 7);
+  assert.equal(c.hit, 1);
+  assert.equal(c.total, 6);
+  assert.equal(c.restDays, 1);
+});
+
+test("validate accepts legacy workspaces missing useCase and blank optional targets", () => {
+  const b = sample();
+  delete b.settings.useCase;
+  b.settings.wake = "";
+  b.settings.study = "";
+  b.settings.screen = "";
+  b.settings.exercise = "";
+  const validated = validate(JSON.parse(JSON.stringify(b)));
+  assert.equal(validated.settings.useCase, "study");
+  assert.equal(validated.settings.bed, "23:00");
+});
+
+test("protectAccount encrypts an unprotected workspace while preserving data", async () => {
+  const { createAccount, protectAccount, login, signOut, deleteAccount } =
+    await import("../src/services/accounts.js");
+  const { read } = await import("../src/services/workspaces.js");
+  const db = await createAccount("unprotected", null, fresh());
+  db.tasks.push({
+    id: "t-keep",
+    date: db.last,
+    title: "Keep me",
+    priority: "High",
+    category: "Other",
+    minutes: 0,
+    deadline: "",
+    subs: [],
+  });
+  await protectAccount("unprotected", "strong-password-123", db);
+  assert.equal((await read("unprotected")).mode, "encrypted");
+  signOut();
+  const opened = await login("unprotected", "strong-password-123");
+  assert.equal(opened.tasks[0].title, "Keep me");
+  await deleteAccount("strong-password-123");
+  assert.equal(await read("unprotected"), null);
 });

@@ -4,7 +4,15 @@ import "./style.css";
 import Introduction from "./pages/Introduction";
 import App from "./App";
 import { hasAccounts } from "./services/workspaces";
-import { resume, signOut, flush, hasUnsaved } from "./services/accounts";
+import { hasLegacy } from "./services/storage";
+import { fresh } from "./services/model";
+import {
+  resume,
+  signOut,
+  flush,
+  hasUnsaved,
+  createAccount,
+} from "./services/accounts";
 import Personalize from "./components/Personalize";
 import Account from "./pages/Account";
 import { useState } from "react";
@@ -47,9 +55,26 @@ async function start() {
       );
       return;
     }
-    if (new URLSearchParams(location.search).has("reset")) signOut();
-    const initial = await resume();
+    const params = new URLSearchParams(location.search);
+    if (params.has("reset")) signOut();
+    let initial = await resume();
     const existing = !initial && (await hasAccounts());
+    const authRequested =
+      params.has("reset") || params.has("signup") || params.has("login");
+    if (!initial && !existing && !hasLegacy() && !authRequested) {
+      const workspace = fresh();
+      try {
+        workspace.settings.zone =
+          Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Kolkata";
+      } catch {
+        // Keep fallback zone
+      }
+      workspace.habits = [];
+      workspace.categories = ["Other"];
+      workspace.settings.category = "Other";
+      workspace.settings.showWelcome = true;
+      initial = await createAccount("local", null, workspace);
+    }
     void sessionStorage.length;
     root.render(<Root initial={initial} existing={existing} />);
   } catch (err) {

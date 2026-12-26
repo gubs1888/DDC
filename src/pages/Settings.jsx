@@ -1,16 +1,28 @@
 import Privacy from "../components/Privacy";
 import { useState } from "react";
-import { accountName, deleteAccount, passwordless } from "../services/accounts";
+import {
+  accountName,
+  deleteAccount,
+  passwordless,
+  protectAccount,
+} from "../services/accounts";
 import { Modal, DashboardOptions } from "../components/ui";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Field, Button, useApp, Heading } from "../components/ui";
 import { targets } from "./Day";
-import { fresh } from "../services/model";
+import { useCases, applyUseCase } from "../config/useCases";
+import { fresh, OPTIONAL_TARGETS } from "../services/model";
 import { validate, backup } from "../services/storage";
 export default function Settings() {
-  const { db, update, replace, exit } = useApp(),
+  const { db, today, update, replace, exit } = useApp(),
+    navigate = useNavigate(),
     s = db.settings;
   const [deleting, toggle] = useState(false),
+    [protecting, setProtecting] = useState(false),
+    [newUser, setNewUser] = useState(accountName()),
+    [newPass, setNewPass] = useState(""),
+    [protectMsg, setProtectMsg] = useState(""),
+    [statusMsg, setStatusMsg] = useState(""),
     [password, pass] = useState(""),
     [message, warn] = useState("");
   function field(k, label, options, type = "text", min = 0, max = 1440) {
@@ -28,7 +40,11 @@ export default function Settings() {
           update(
             (b) =>
               (b.settings[k] =
-                type === "number" ? Math.max(min, Math.min(max, +v)) : v),
+                type === "number"
+                  ? v === "" && OPTIONAL_TARGETS.includes(k)
+                    ? ""
+                    : Math.max(min, Math.min(max, +v))
+                  : v),
           )
         }
       />
@@ -69,8 +85,20 @@ export default function Settings() {
           Sign out
         </Button>
       </Heading>
+      {statusMsg && (
+        <div className="row reset-banner mb-4" role="status">
+          {statusMsg}
+        </div>
+      )}
       <section className="stack mb-5">
-        <h2>Backups & storage</h2>
+        <div className="row wrap">
+          <h2 className="mr-auto">Backups & storage</h2>
+          <small className="font-mono">
+            {s.lastBackup
+              ? `Last backup: ${s.lastBackup}`
+              : "Not backed up yet"}
+          </small>
+        </div>
         <p>
           {passwordless()
             ? "This workspace is unencrypted. Anyone using this browser can open it."
@@ -79,7 +107,13 @@ export default function Settings() {
           clearing site data. JSON backups are unencrypted.
         </p>
         <div className="row wrap">
-          <Button className="primary" onClick={() => backup(db)}>
+          <Button
+            className="primary"
+            onClick={() => {
+              backup(db);
+              update((b) => (b.settings.lastBackup = today));
+            }}
+          >
             Export JSON backup
           </Button>
           <label className="outline import-button">
@@ -92,6 +126,60 @@ export default function Settings() {
           </label>
         </div>
       </section>
+      {protecting && (
+        <Modal
+          title="Protect this workspace"
+          close={() => {
+            setProtecting(false);
+            setNewPass("");
+            setProtectMsg("");
+          }}
+        >
+          <form
+            className="stack"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              try {
+                await protectAccount(newUser, newPass, db);
+                setProtecting(false);
+                setNewPass("");
+                setProtectMsg("");
+                setStatusMsg(
+                  "Workspace is now encrypted with your password.",
+                );
+              } catch (err) {
+                setProtectMsg(err.message);
+              }
+            }}
+          >
+            <p>
+              Keep all your existing tasks, habits, and history, and lock them
+              with a username and password. There is no password reset.
+            </p>
+            <Field
+              label="Username"
+              required
+              autoCapitalize="none"
+              value={newUser}
+              onChange={setNewUser}
+            />
+            <Field
+              label="New password (min 10 characters)"
+              type="password"
+              required
+              autoComplete="new-password"
+              value={newPass}
+              onChange={setNewPass}
+            />
+            {protectMsg && (
+              <p className="danger" role="alert">
+                {protectMsg}
+              </p>
+            )}
+            <button className="primary">Encrypt workspace</button>
+          </form>
+        </Modal>
+      )}
       {deleting && (
         <Modal
           title="Delete account"
@@ -145,6 +233,22 @@ export default function Settings() {
         <section className="stack">
           <h2>Preferences</h2>
           {field("name", "Display name")}
+          <div className="field">
+            What will you use this for?
+            <div className="row wrap mt-1">
+              {useCases.map(([id, label]) => (
+                <Button
+                  key={id}
+                  className={
+                    (s.useCase || "study") === id ? "choice active" : "choice"
+                  }
+                  onClick={() => update((b) => applyUseCase(b, id))}
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+          </div>
           {field("theme", "Theme", ["System", "Light", "Dark"])}
           {field("zone", "Timezone", [
             ...new Set([
@@ -196,21 +300,32 @@ export default function Settings() {
           <Link className="accent" to="/habits">
             Manage habits and routines →
           </Link>
+          <Button
+            className="outline"
+            onClick={() => {
+              update((b) => (b.settings.showWelcome = true));
+              navigate("/");
+            }}
+          >
+            Show quick guide on Today
+          </Button>
         </section>
         <div className="stack">
           <section className="stack">
             <h2>Daily targets</h2>
             <div className="grid2">
-              {targets.map(([k, label, type]) =>
-                field(
-                  k,
-                  label,
-                  null,
-                  type || "number",
-                  0,
-                  k === "exercise" ? 1440 : 24,
-                ),
-              )}
+              {targets.map(([k, label, type]) => (
+                <div key={k} className={k === "exercise" ? "span-full" : ""}>
+                  {field(
+                    k,
+                    label,
+                    null,
+                    type || "number",
+                    0,
+                    k === "exercise" ? 1440 : 24,
+                  )}
+                </div>
+              ))}
             </div>
             {field("reminder", "Daily reminder", null, "time")}
             <Button className="outline" onClick={remind}>
@@ -221,11 +336,22 @@ export default function Settings() {
               Background delivery is not guaranteed.
             </p>
           </section>
-          <section className="stack">
+          <section className="stack account-actions">
             <h2>Account & privacy</h2>
             <Privacy />
+            {passwordless() && (
+              <Button
+                className="outline"
+                onClick={() => {
+                  setNewUser(accountName());
+                  setProtecting(true);
+                }}
+              >
+                Protect with password
+              </Button>
+            )}
             <Button
-              className="danger"
+              className="outline danger"
               onClick={() => {
                 if (
                   confirm(
@@ -244,10 +370,10 @@ export default function Settings() {
             >
               Clear account records
             </Button>
-            <Button className="danger" onClick={() => toggle(true)}>
+            <Button className="outline danger" onClick={() => toggle(true)}>
               Delete account
             </Button>
-            <Link className="subtle" to="/?reset=1" reloadDocument>
+            <Link className="subtle text-xs" to="/?reset=1" reloadDocument>
               Sign out to manage previous DDC data
             </Link>
           </section>

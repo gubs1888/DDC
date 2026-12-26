@@ -141,6 +141,30 @@ export function watchAccount(onChange, onDelete, onError) {
   channel?.addEventListener("message", sync);
   return () => channel?.removeEventListener("message", sync);
 }
+export async function protectAccount(name, password, db) {
+  const a = active;
+  if (!a || a.key !== null)
+    throw Error("Only an unprotected local workspace can be upgraded.");
+  const error = usernameError(name) || passwordError(password);
+  if (error) throw Error(error);
+  const user = normalize(name);
+  if (user !== a.user && (await exists(user))) throw Error(taken);
+  await flush();
+  const salt = newSalt();
+  const key = await derive(password, salt);
+  const credentials = { user, key, salt };
+  const payload = await seal(credentials, validate(db));
+  const revision = await write(
+    user,
+    user === a.user ? a.revision : undefined,
+    payload,
+  );
+  if (user !== a.user) {
+    await write(a.user, a.revision, null);
+    channel?.postMessage({ user: a.user, deleted: true });
+  }
+  return activate(credentials, revision, db);
+}
 export async function deleteAccount(confirmation) {
   const a = active;
   if (!a) throw Error("Please sign in again.");

@@ -182,9 +182,16 @@ export default function App({ initial, exit }) {
             <span>DDC</span>
           </Link>
           <nav>
+            <span className="nav-group">Plan</span>
             {pages.slice(0, 3).map(nav)}
-            <hr />
-            {pages.slice(3, 9).map(nav)}
+            <span className="nav-group">Track</span>
+            {nav(pages[3])}
+            {(s.useCase || "study") === "study" && nav(pages[4])}
+            {nav(pages[7])}
+            <span className="nav-group">Review</span>
+            {nav(pages[5])}
+            {nav(pages[6])}
+            {nav(pages[8])}
           </nav>
           <nav className="mt-auto">{nav(pages[9])}</nav>
           <Link className="profile row" to="/settings">
