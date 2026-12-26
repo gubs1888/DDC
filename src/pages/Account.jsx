@@ -98,7 +98,7 @@ export default function Account({ open, existing }) {
           DDC
         </div>
         <p className="text-center mb-4">
-          Plan your study day, focus on one task and track the habits you keep.
+          Set goals, track habits and focus on one task at a time.
         </p>
         {legacy && (
           <section className="stack mb-4">

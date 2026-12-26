@@ -6,15 +6,19 @@ A local-first, offline-ready study planner, checklist, and habit tracker built w
 
 ---
 
+## First visit
+
+Create a local account before choosing workspace preferences. Setup drafts save with the account and resume after signing in again. Choose **Save and open Today** to apply them or **Skip for now** to discard the draft and start with an empty checklist. Existing accounts open Today as usual.
+
 ## Features
 
 - **Today** — Focused daily dashboard with quick-add tasks, a next-action bar linked to the focus timer, task progress ring, discipline score segments, streak tracking, and top 3 priorities.
 - **Tomorrow & Upcoming** — Plan ahead with priorities, daily targets (wake-up, bedtime, study hours, screen limit, exercise), and non-overlapping time blocks with a custom 24-hour clock picker (`Hr / Min`).
 - **Habits & Routines** — Track daily habits independently of tasks (completed, pending, or missed), rename/archive habits, and create recurring task routines with subtasks.
-- **Study & Focus Timer** — Track subjects, exam dates, modules, and topics (completion, revision, PYQs) alongside a persistent stopwatch, countdown/Pomodoro timer, and manual study logging.
+- **Deep Focus** — Organize projects into sections and steps, set target dates, and track focus time with a stopwatch, countdown, Pomodoro timer, or manual entries.
 - **Calendar & Heatmap** — Browse history by month or year, edit past records, and jump directly to dates from the annual consistency heatmap.
 - **Analytics** — Interactive charts (discipline, weekly task completion, monthly consistency, study hours, subject breakdown) with CSV export.
-- **Goals & Reflection** — Set measurable goals with milestones and linked tasks, then review your day with quick evening reflection prompts.
+- **Goals & Reflection** — Link daily habits to one or more goals, check in once across all linked goals, and review seven days of history. Track outcomes separately with milestones and linked tasks, then review your day with quick evening reflection prompts.
 - **Local Accounts & Privacy** — Multiple isolated workspaces stored in IndexedDB with optional PBKDF2 + AES-256-GCM encryption, zero external analytics, zero cloud dependency, and full JSON backup/restore.
 - **Offline PWA** — Installs as an app with versioned service worker caching and optional browser reminders.
 
@@ -76,7 +80,7 @@ src/
 │   ├── Registration.jsx   # Account creation and validation
 │   ├── WorkspaceSetup.jsx # Optional onboarding customization
 │   └── Privacy.jsx        # Local storage & privacy modal
-├── pages/                 # Today, Tomorrow, Upcoming, Habits, Study, Calendar, Analytics, Goals, Reflection, Settings, Account, Introduction
+├── pages/                 # Today, Tomorrow, Upcoming, Habits, Deep Focus, Calendar, Analytics, Goals, Reflection, Settings, Account, Introduction
 └── services/              # Domain model, analytics, accounts, crypto, IndexedDB, backups
 scripts/worker.js          # Build-time service worker asset manifest generator
 tests/                     # Unit tests (model.test.js) and Playwright E2E (browser.js)

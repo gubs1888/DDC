@@ -28,7 +28,7 @@ function Chart({ title, data, field, line, pie }) {
           No records in this range.{" "}
           {field === "hours" ? (
             <Link className="accent" to="/study">
-              Log study time
+              Log focus time
             </Link>
           ) : field === "completion" ? (
             <Link className="accent" to="/">
@@ -125,7 +125,7 @@ export default function Analytics() {
     download(
       "analytics.csv",
       [
-        "Date,Discipline %,Completed tasks,Tasks,Study hours",
+        "Date,Discipline %,Completed tasks,Tasks,Focus hours",
         ...r.daily.map((x) =>
           [x.name, x.discipline, x.done, x.total, x.hours].join(","),
         ),
@@ -177,7 +177,7 @@ export default function Analytics() {
               "Current streak": st.current,
               "Longest (all time)": st.longest,
               "Perfect days": r.perfect,
-              "Study hours": r.hours.toFixed(2),
+              "Focus hours": r.hours.toFixed(2),
               "Tasks done": r.total,
               "Most missed": r.missed || "—",
               "Most productive": r.productive || "—",
@@ -190,7 +190,7 @@ export default function Analytics() {
           </section>
           <p>
             Consistency averages recorded days. Streaks use{" "}
-            {db.settings.threshold}%. Productivity ranks weekdays by study time,
+            {db.settings.threshold}%. Productivity ranks weekdays by focus time,
             then completed tasks.
           </p>
           <div className="split">
@@ -210,7 +210,7 @@ export default function Analytics() {
               data={r.monthly}
               field="consistency"
             />
-            <Chart title="Study hours" data={r.daily} field="hours" line />
+            <Chart title="Focus hours" data={r.daily} field="hours" line />
             <div className="stack">
               <Chart title="Habit completion (%)" data={r.rates} field="rate" />
               {r.rates.map((h, i) => (
@@ -221,7 +221,7 @@ export default function Analytics() {
               ))}
             </div>
             <Chart
-              title="Study by subject (hours)"
+              title="Focus by project (hours)"
               data={r.distribution}
               field="hours"
               pie

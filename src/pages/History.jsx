@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { Button, Heading, useApp } from "../components/ui";
 import { Tasks } from "../components/Tasks";
-import { Discipline, Reflection, Plan, Priorities } from "./Day";
+import { Discipline, Reflection } from "./Day";
 import { shift, key, valid, score } from "../services/model";
 function dayLabel(db, d) {
   const result = score(db, d);
@@ -160,7 +160,7 @@ export function Calendar() {
               Today
             </Button>
           </section>
-          <Tasks date={date} key={date} />
+          {date <= today && <Tasks date={date} key={date} />}
         </div>
         <div className="stack">
           <h2>{format(parseISO(date), "EEEE, MMM d, yyyy")}</h2>
@@ -171,8 +171,7 @@ export function Calendar() {
             </>
           ) : (
             <>
-              <Priorities date={date} />
-              <Plan date={date} />
+              <p>Check back on this day to record your habits.</p>
             </>
           )}
         </div>

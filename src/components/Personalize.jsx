@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useTheme } from "../hooks/useTheme";
 import { Button, Field } from "./ui";
 import WorkspaceSetup from "./WorkspaceSetup";
@@ -8,16 +8,18 @@ import { save, accountName } from "../services/accounts";
 import { hasLegacy, readLegacy } from "../services/storage";
 
 export default function Personalize({ account, open, exit }) {
+  const draft = account.setupDraft || {};
+  const previous = useRef(null);
   const [legacy] = useState(hasLegacy);
   const [restore, keep] = useState(false);
   const [busy, wait] = useState(false),
     [error, warn] = useState("");
   const [base] = useState(fresh);
-  const [goal, setGoal] = useState(""),
-    [first, setFirst] = useState("");
-  const [settings, set] = useState(account.settings),
-    [habits, choose] = useState([]),
-    [categories, select] = useState([]);
+  const [goal, setGoal] = useState(draft.goal || ""),
+    [first, setFirst] = useState(draft.first || "");
+  const [settings, set] = useState(draft.settings || account.settings),
+    [habits, choose] = useState(draft.habits || []),
+    [categories, select] = useState(draft.categories || []);
   const field = (k) => ({
     value: settings[k],
     onChange: (v) => set({ ...settings, [k]: v }),
@@ -25,6 +27,21 @@ export default function Personalize({ account, open, exit }) {
   const { zone, theme } = settings;
   useTheme(theme);
   useEffect(() => window.scrollTo(0, 0), []);
+  useEffect(() => {
+    const snapshot = { goal, first, habits, categories, settings };
+    const initial = !previous.current;
+    previous.current = snapshot;
+    if (initial || busy) return;
+    save({ ...account, setupDraft: snapshot }).then(
+      () => {
+        if (previous.current === snapshot) warn("");
+      },
+      () => {
+        if (previous.current === snapshot)
+          warn("Could not save setup changes. Try again before leaving.");
+      },
+    );
+  }, [goal, first, habits, categories, settings]);
   async function finish(intent) {
     if (busy) return;
     wait(true);
@@ -50,7 +67,6 @@ export default function Personalize({ account, open, exit }) {
           : null;
         if (task) db.tasks.push(task);
         if (goal.trim()) {
-          db.plans[date] = { priorities: [goal.trim(), "", ""] };
           db.goals.push({
             id: id(),
             title: goal.trim(),
@@ -60,6 +76,7 @@ export default function Personalize({ account, open, exit }) {
             category: db.settings.category,
             target: 1,
             current: 0,
+            habitLinks: db.habits.map((h) => ({ habitId: h.id, from: date })),
             milestones: [],
             links: task ? [task.id] : [],
           });
@@ -92,8 +109,8 @@ export default function Personalize({ account, open, exit }) {
           </div>
           <h1>Set up your workspace</h1>
           <p>
-            Your account is saved. Personalize it now or start with the
-            defaults.
+            Your account is saved. Choose what to track or skip to start with an
+            empty workspace.
           </p>
           <Button
             className="accent mt-2"

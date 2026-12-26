@@ -16,7 +16,8 @@ async function profile(username, width) {
   await page.getByLabel("Username").fill(username);
   await page.getByLabel("Continue without password", { exact: true }).check();
   await page.getByText("Create my account").click();
-  await page.getByText("Skip for now").click();
+  await page.getByText("Select all seven").click();
+  await page.getByText("Save and open Today").click();
   await saved(page);
   return page;
 }
@@ -33,14 +34,14 @@ async function backup(page) {
 }
 try {
   const a = await profile("source", 1200);
-  const input = a.getByPlaceholder("Add a task…");
+  const input = a.getByRole("textbox", { name: "Add a task", exact: true });
   await input.fill("Read chapter 4");
   await input.press("Enter");
   await a.getByRole("checkbox", { name: "Wake up on time" }).click();
   await route(a, "reflection");
   await a.getByLabel("Biggest achievement").fill("Reviewed notes");
   await a.getByText("More details", { exact: true }).click();
-  await a.getByLabel("Additional study (h)").fill("1");
+  await a.getByLabel("Additional focus time (h)").fill("1");
   await route(a, "settings");
   const original = await backup(a);
   assert.equal(original.sessions.length, 1);

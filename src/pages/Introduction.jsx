@@ -1,11 +1,11 @@
 import { ArrowRight } from "lucide-react";
 import Privacy from "../components/Privacy";
 const steps = [
-  ["01", "Plan", "Choose a priority and reserve time between classes."],
+  ["01", "Goals", "Pick a goal and the habits that support it."],
   [
     "02",
     "Focus",
-    "Start a timer from your next task. Finished sessions record your study time.",
+    "Start a timer from your next task. Finished sessions record your focus time.",
   ],
   ["03", "Track", "Check off habits and tasks. Each has its own score."],
   [
@@ -27,9 +27,9 @@ export default function Introduction({ signedIn }) {
       <div className="hero">
         <div>
           <span className="hero-eyebrow">Daily Discipline Check-in</span>
-          <h1>Build a study day you can finish.</h1>
+          <h1>Build habits that last.</h1>
           <p>
-            Turn a goal into your next task, set aside time to study and see
+            Turn a goal into your next task, set aside time to focus and see
             what you accomplished before bed.
           </p>
           <a className="primary my-5" href={signedIn ? "/" : "/?signup=1"}>
@@ -42,7 +42,7 @@ export default function Introduction({ signedIn }) {
           <a href="/example.jpg" target="_blank" rel="noreferrer">
             <img
               src="/example.jpg"
-              alt="Example Today dashboard with a binary search study task and focus timer. Open full image."
+              alt="Example Today dashboard with a meal planning task and focus timer. Open full image."
             />
           </a>
           <figcaption>Example workspace with fictional tasks</figcaption>

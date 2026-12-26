@@ -31,24 +31,29 @@ function Choices({ label, choices, selected, set }) {
         ))}
       </div>
       <div className="row">
-        <input
-          placeholder={
-            "Custom " + (label === "Categories" ? "category" : "habit")
-          }
-          aria-label={
-            label === "Categories" ? "Custom category" : "Custom habit"
-          }
-          maxLength={100}
-          value={extra}
-          onChange={(e) => change(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              add();
+        <label className="field grow">
+          {label === "Categories" ? "Custom category" : "Custom habit"}
+          <input
+            placeholder={
+              label === "Categories"
+                ? "e.g. Hobbies"
+                : "e.g. Read for 15 minutes"
             }
-          }}
-        />
-        <Button className="outline" onClick={add}>
+            aria-label={
+              label === "Categories" ? "Custom category" : "Custom habit"
+            }
+            maxLength={100}
+            value={extra}
+            onChange={(e) => change(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                add();
+              }
+            }}
+          />
+        </label>
+        <Button className="outline self-end" onClick={add}>
           Add
         </Button>
       </div>
@@ -77,14 +82,15 @@ export default function WorkspaceSetup({
     <>
       <Field
         label="Goal for today"
+        placeholder="What would make today feel productive?"
         value={goal}
         onChange={setGoal}
-        placeholder="Prepare for the algorithms quiz"
+
         maxLength={120}
       />
       <details className="setup" open>
         <summary>Choose habits ({habits.length})</summary>
-        <p>Try three commitments you can keep on a busy day.</p>
+        <p>If you enter a goal, these habits will be linked to it.</p>
         <Button
           className="accent my-2"
           onClick={() =>
@@ -105,18 +111,20 @@ export default function WorkspaceSetup({
 
       <Field
         label="First task for today"
+        placeholder="e.g. Plan meals for the week"
         value={first}
         onChange={setFirst}
-        placeholder="Solve two binary search problems"
+
         maxLength={200}
       />
       <Field
-        label="Study target (hours)"
+        label="Focus target (hours)"
+        placeholder="Optional"
         type="number"
         min="0"
         max="24"
         step="any"
-        placeholder="Optional"
+
         {...field("study")}
       />
       <details className="setup">

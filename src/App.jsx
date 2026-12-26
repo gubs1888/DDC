@@ -9,11 +9,8 @@ import {
 } from "react-router-dom";
 import {
   CalendarCheck,
-  CalendarArrowRight,
-  CalendarRange,
   CalendarDays,
   ChartNoAxesColumn,
-  BookOpen,
   Target,
   Settings as Gear,
   NotebookPen,
@@ -28,26 +25,24 @@ import {
 import { useTheme } from "./hooks/useTheme";
 import { Context, Button, Modal } from "./components/ui";
 import { TaskDialog } from "./components/Tasks";
-import { Today, Planner, Habits, Reflection } from "./pages/Day";
+import { Today, Habits, Reflection } from "./pages/Day";
 import { Study, Goals, timerText } from "./pages/Study";
 import { Calendar } from "./pages/History";
 import Settings from "./pages/Settings";
-import { advance, clock, elapsed, finish, shift } from "./services/model";
+import { advance, clock, elapsed, finish } from "./services/model";
 import { save, watchAccount, accountName } from "./services/accounts";
 const Analytics = lazy(() => import("./pages/Analytics"));
 const pages = [
   ["Today", CalendarCheck, Today],
-  ["Tomorrow", CalendarArrowRight, Planner],
-  ["Upcoming", CalendarRange, () => <Planner upcoming />],
   ["Habits", ShieldCheck, Habits],
-  ["Study", BookOpen, Study],
+  ["Deep Focus", Timer, Study],
   ["Calendar", CalendarDays, Calendar],
   ["Analytics", ChartNoAxesColumn, Analytics],
   ["Goals", Target, Goals],
   ["Reflection", NotebookPen, Reflection],
   ["Settings", Gear, Settings],
 ];
-const path = (name) => (name === "Today" ? "/" : "/" + name.toLowerCase());
+const path = (name) => (name === "Today" ? "/" : name === "Deep Focus" ? "/study" : "/" + name.toLowerCase());
 function Watch({ timer }) {
   const [, tick] = useState(0);
   useEffect(() => {
@@ -70,7 +65,7 @@ export default function App({ initial, exit }) {
   const { pathname } = useLocation(),
     today = db.last,
     s = db.settings,
-    name = pages.find(([n]) => path(n) === pathname)?.[0] || "Today";
+    [name, PageIcon] = pages.find(([n]) => path(n) === pathname) ?? pages[0];
   function commit(b) {
     ref.current = b;
     setDB(b);
@@ -156,24 +151,16 @@ export default function App({ initial, exit }) {
     window.scrollTo(0, 0);
     menu(false);
   }, [pathname]);
-  const add = () =>
-    editTask({
-      date:
-        name === "Tomorrow" || name === "Upcoming"
-          ? shift(today, 1)
-          : name === "Calendar"
-            ? new URLSearchParams(location.search).get("date") || today
-            : today,
-    });
+  const add = () => editTask({ date: today });
   const nav = ([n, Icon], label) => (
-    <NavLink key={n} title={n} to={path(n)} onClick={() => menu(false)}>
+    <NavLink data-page={n} key={n} title={n} to={path(n)} onClick={() => menu(false)}>
       <Icon />
       <span>{typeof label === "string" ? label : n}</span>
     </NavLink>
   );
   return (
     <Context.Provider
-      value={{ db, today, time, editTask, update, replace, exit }}
+      value={{ PageIcon, db, today, time, editTask, update, replace, exit }}
     >
       <div className={mini ? "shell mini" : "shell"}>
         <aside>
@@ -182,18 +169,17 @@ export default function App({ initial, exit }) {
             <span>DDC</span>
           </Link>
           <nav>
-            <span className="nav-group">Plan</span>
-            {pages.slice(0, 3).map(nav)}
+            {nav(pages[0])}
             <span className="nav-group">Track</span>
-            {nav(pages[3])}
-            {(s.useCase || "study") === "study" && nav(pages[4])}
-            {nav(pages[7])}
-            <span className="nav-group">Review</span>
             {nav(pages[5])}
+            {nav(pages[1])}
+            {nav(pages[2])}
+            <span className="nav-group">Review</span>
+            {nav(pages[3])}
+            {nav(pages[4])}
             {nav(pages[6])}
-            {nav(pages[8])}
           </nav>
-          <nav className="mt-auto">{nav(pages[9])}</nav>
+          <nav className="mt-auto">{nav(pages[7])}</nav>
           <Link className="profile row" to="/settings">
             <b>{(s.name || accountName()).slice(0, 1).toUpperCase()}</b>
             <div>
@@ -225,7 +211,7 @@ export default function App({ initial, exit }) {
               }
             />
           </header>
-          <article aria-busy={saving}>
+          <article data-page={name} aria-busy={saving}>
             {error && (
               <div role="alert" className="row danger">
                 {error}
@@ -246,15 +232,15 @@ export default function App({ initial, exit }) {
         </main>
         <nav aria-label="Main" className="bottom mobile">
           {nav(pages[0])}
-          {nav(pages[2], "Plan")}
-          {nav(["Study", Timer], "Focus")}
+          {nav(pages[5])}
+          {nav(pages[2], "Focus")}
           <Button
             className="primary"
             aria-label="Add task"
             icon={Plus}
             onClick={add}
           />
-          {nav(pages[6], "Progress")}
+          {nav(pages[4], "Progress")}
           <Button icon={Ellipsis} onClick={() => menu(true)}>
             More
           </Button>
@@ -262,7 +248,7 @@ export default function App({ initial, exit }) {
         {more && (
           <Modal title="More" close={() => menu(false)}>
             <nav>
-              {pages.filter((_, i) => ![0, 2, 4, 6].includes(i)).map(nav)}
+              {pages.filter((_, i) => ![0, 2, 4, 5].includes(i)).map(nav)}
             </nav>
           </Modal>
         )}

@@ -72,8 +72,8 @@ try {
     });
   };
   const click = (t) => page.getByText(t, { exact: true }).first().click();
-  const quick = async (placeholder, title) => {
-    const f = page.getByPlaceholder(placeholder);
+  const quick = async (label, title) => {
+    const f = page.getByRole("textbox", { name: label, exact: true });
     await f.fill(title);
     await f.press("Enter");
   };
@@ -161,6 +161,11 @@ try {
   await click("Select all seven");
   await click("Choose categories (0)");
   await click("Health");
+  await click("Sign out");
+  await credentials("tester");
+  await page.locator("form button.primary").click();
+  await page.getByText("Choose categories (1)").waitFor();
+  await expectTheme(true);
   await click("Save and open Today");
   await page.getByText("No tasks yet").waitFor();
   assert.deepEqual((await data()).categories, ["Health"]);
@@ -178,7 +183,7 @@ try {
       throw new DOMException("Test storage failure", "QuotaExceededError");
     };
   });
-  await quick("Add a task…", "Read");
+  await quick("Add a task", "Read");
   await page.getByText(/Changes not saved/).waitFor();
   assert.equal((await data()).tasks.length, 0);
   await click("Retry");
@@ -205,11 +210,11 @@ try {
   await click("Delete");
   assert.equal((await data()).tasks.length, 0);
   await go("tomorrow");
-  await quick("Add a task…", "Tomorrow task");
+  await quick("Add a task", "Tomorrow task");
   assert.notEqual((await data()).tasks[0].date, (await data()).last);
   await page.getByLabel("Priority 1").fill("First");
   const block = async (from, to) => {
-    await page.getByPlaceholder("Activity").fill("Practice");
+    await page.getByLabel("Activity").fill("Practice");
     await page.getByLabel("From", { exact: true }).fill(from);
     await page.getByLabel("To", { exact: true }).fill(to);
     await click("Add block");
@@ -233,10 +238,14 @@ try {
   await page.getByLabel("Task name").fill("Run");
   await click("Save routine");
   await go("study");
-  await quick("Add subject", "Math");
-  await quick("Add module", "Numbers");
-  await quick("Add topic", "Algebra");
+  await quick("Add project", "Math");
+  await quick("Add section", "Numbers");
+  await quick("Add step", "Algebra");
+  assert.equal(await page.locator("article [placeholder]").count(), 0);
   await check("done");
+  await click("Select task");
+  await page.getByRole("dialog").getByText(/^Tomorrow task/).click();
+  const focusTask = (await data()).tasks.find((x) => x.title === "Tomorrow task");
   await click("Start");
   await page.waitForTimeout(1150);
   await saved();
@@ -245,12 +254,29 @@ try {
   await click("Resume");
   await click("End session");
   assert.ok((await data()).sessions[0].seconds >= 1);
+  assert.equal((await data()).sessions[0].link, focusTask.id);
   await go("calendar");
   await page.getByTitle("Next month").click();
   await page.getByTitle("Previous year").click();
   await go("goals");
   await quick("Add a goal", "Learn");
   await quick("Add milestone", "Step");
+  await quick("Add a daily habit", "Read daily");
+  await check("Read daily");
+  await quick("Add a goal", "Grow");
+  const grow = page.locator("section").filter({
+    has: page.getByRole("heading", { name: "Grow", exact: true }),
+  });
+  await grow.getByText("Link existing habits").click();
+  await grow.getByRole("button", { name: "Link Read daily" }).click();
+  await go("goals");
+  const shared = (checked) =>
+    page.getByRole("checkbox", { name: "Read daily", exact: true, checked });
+  assert.equal(await shared(true).count(), 2);
+  await go("habits");
+  await check("Read daily");
+  await go("goals");
+  assert.equal(await shared(false).count(), 2);
   await go("reflection");
   await page.getByLabel("Biggest achievement").fill("Finished");
   assert.equal(
@@ -357,7 +383,7 @@ try {
   await click("Create my account");
   await page.getByLabel("Goal for today").fill("Prepare for quiz");
   await page.getByLabel("First task for today").fill("Read chapter");
-  await page.getByLabel("Study target (hours)").fill("2");
+  await page.getByLabel("Focus target (hours)").fill("2");
   await click("Save and open Today");
   await click("Start focus · 25 min");
   await page.getByText("Pause", { exact: true }).waitFor();

@@ -1,5 +1,4 @@
-import { Timeline } from "../components/Timeline";
-import { useState } from "react";
+import { linked, markHabit } from "../services/goalHabits";
 import { format, parseISO } from "date-fns";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -13,14 +12,13 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { Button, Field, Heading, Quick, Tick, useApp } from "../components/ui";
-import { Tasks, Routines, projected } from "../components/Tasks";
+import { Tasks } from "../components/Tasks";
 import Privacy from "../components/Privacy";
 import { backup } from "../services/storage";
 import {
   id,
   rows,
   score,
-  shift,
   streak,
   consistency,
   diff,
@@ -38,12 +36,7 @@ export function Discipline({ date, manage }) {
     s = score(db, date),
     paused = db.habits.filter((h) => !h.archived && h.paused);
   function mark(i, state) {
-    update((b) => {
-      const record = (b.records[date] ??= { rows: rows(b, date) });
-      record.rest = false;
-      record.rows[i].state = r[i].state === state ? "Pending" : state;
-      record.tracked = record.rows.some((h) => h.state !== "Pending");
-    });
+    update((b) => markHabit(b, date, r[i].id, state));
   }
   function toggleRest() {
     update((b) => {
@@ -136,19 +129,31 @@ export function Discipline({ date, manage }) {
           )}
         </div>
       )}
+      {date === today && (
+        <Link className="accent mb-2" to="/goals">
+          {db.goals.length ? "View goals" : "Set a goal and add habits"}{" "}
+          <ChevronRight />
+        </Link>
+      )}
       {r.map((h, i) => (
         <div
           className={"row habit " + (h.state === "Missed" ? "missed" : "")}
           key={h.id}
         >
-          <span className="habit-index">
-            {String(i + 1).padStart(2, "0")}
-          </span>
+          <span className="habit-index">{String(i + 1).padStart(2, "0")}</span>
           <button
             className="flex-1 text-left"
             onClick={() => mark(i, "Completed")}
           >
-            {h.title}
+            <span>
+              {h.title}
+              <small className="accent">
+                {db.goals
+                  .filter((g) => linked(g, h.id, date))
+                  .map((g) => g.title)
+                  .join(" · ")}
+              </small>
+            </span>
             {h.state === "Missed" && <small>Missed</small>}
           </button>
           {manage && (
@@ -203,7 +208,7 @@ export function Discipline({ date, manage }) {
       {manage ? (
         <div className="mt-4">
           <Quick
-            placeholder="New habit"
+            label="New habit"
             add={(title) =>
               update((b) => {
                 const h = { title, id: id() };
@@ -231,10 +236,10 @@ export function Habits() {
   const { today } = useApp();
   return (
     <>
-      <Heading title="Habits" />
+      <Heading title="Habits" subtitle="Small actions add up." />
       <div className="split">
         <Discipline date={today} manage />
-        <Routines />
+
       </div>
     </>
   );
@@ -266,7 +271,9 @@ function Summary() {
               <strong>
                 {count} of {tasks.length} done
               </strong>
-              <small>{tasks.length - count} remaining</small>
+              <small>{count === tasks.length ? "All done for today!" :
+                tasks.length - count === 1 ? "One more to go" :
+                (tasks.length - count) + " remaining"}</small>
             </>
           ) : (
             <small>Add a task to track progress</small>
@@ -343,7 +350,7 @@ function WelcomeCard() {
         </Button>
       </div>
       <Quick
-        placeholder="e.g. Finish chapter 3 notes"
+        label="First task"
         add={(title) =>
           update((b) => {
             b.tasks.push({ ...blankTask(b, today), title });
@@ -441,7 +448,8 @@ function BackupReminder() {
   if (
     count < 5 ||
     !stale ||
-    (db.settings.backupDismissed && diff(today, db.settings.backupDismissed) < 7)
+    (db.settings.backupDismissed &&
+      diff(today, db.settings.backupDismissed) < 7)
   )
     return null;
   return (
@@ -475,32 +483,6 @@ function BackupReminder() {
           Later
         </Button>
       </div>
-    </section>
-  );
-}
-export function Priorities({ date }) {
-  const { db, update } = useApp();
-  return (
-    <section>
-      <div className="row mb-3">
-        <h2>Top 3 priorities</h2>
-      </div>
-      {[0, 1, 2].map((i) => (
-        <div key={i} className="row priority">
-          <b>{i + 1}</b>
-          <input
-            aria-label={"Priority " + (i + 1)}
-            placeholder="Add a priority…"
-            value={db.plans[date]?.priorities?.[i] || ""}
-            onChange={(e) =>
-              update((b) => {
-                const plan = (b.plans[date] ??= {});
-                (plan.priorities ??= ["", "", ""])[i] = e.target.value;
-              })
-            }
-          />
-        </div>
-      ))}
     </section>
   );
 }
@@ -586,8 +568,6 @@ export function Today() {
       <div className={sidebar ? "dashboard" : "stack"}>
         <div className="stack">
           <Tasks date={today} />
-          {show("priorities") && <Priorities date={today} />}
-          {show("plan") && <Plan date={today} />}
         </div>
         {sidebar && (
           <div className="stack">
@@ -610,128 +590,12 @@ export function Today() {
 export const targets = [
   ["wake", "Wake-up", "time"],
   ["bed", "Bedtime", "time"],
-  ["study", "Study (h)"],
+  ["study", "Focus (h)"],
   ["screen", "Screen limit (h)"],
   ["exercise", "Exercise (min)"],
 ];
-export function Plan({ date }) {
-  const { db, update, today } = useApp(),
-    p = db.plans[date] || {},
-    blocks = p.blocks || [];
-  const set = (k, v) => update((b) => ((b.plans[date] ??= {})[k] = v));
-  const mins = (t) => 60 * Number(t.slice(0, 2)) + Number(t.slice(3));
-  const work = projected(db, date).reduce((a, t) => a + Number(t.minutes), 0),
-    blocked = blocks.reduce((a, t) => a + mins(t.to) - mins(t.from), 0);
-  return (
-    <section>
-      <details open={date !== today || !!blocks.length}>
-        <summary>Daily plan & time blocks</summary>
-        <div className="grid2 my-4">
-          {[...targets, ["available", "Available hours"]].map(
-            ([k, label, type = "number"]) => (
-              <Field
-                key={k}
-                label={label}
-                type={type}
-                min="0"
-                step="any"
-                value={p[k] ?? db.settings[k]}
-                onChange={(v) =>
-                  set(
-                    k,
-                    type === "number" && v !== ""
-                      ? Math.max(0, Math.min(k === "exercise" ? 1440 : 24, +v))
-                      : v,
-                  )
-                }
-              />
-            ),
-          )}
-          <div className="span-full">
-            <Field
-              label="Study targets"
-              type="text"
-              placeholder="Chapters, problems, or topics…"
-              value={p.target ?? db.settings.target}
-              onChange={(v) => set("target", v)}
-            />
-          </div>
-        </div>
-        <p className="plan-meta">
-          {work} min estimated · {blocked} min blocked
-        </p>
-        {p.available !== "" && Math.max(work, blocked) > 60 * p.available && (
-          <p className="danger">Workload exceeds available hours.</p>
-        )}
-        <Timeline
-          key={date}
-          blocks={blocks}
-          wake={p.wake || db.settings.wake}
-          bed={p.bed || db.settings.bed}
-          change={(v) => set("blocks", v)}
-        />
-      </details>
-    </section>
-  );
-}
-export function Planner({ upcoming }) {
-  const { today, db, editTask } = useApp(),
-    tom = shift(today, 1),
-    [selected, set] = useState(""),
-    date = upcoming && selected >= tom ? selected : tom;
-  return (
-    <>
-      <Heading
-        title={upcoming ? "Upcoming" : "Tomorrow"}
-        subtitle={
-          !upcoming ? format(parseISO(date), "EEEE, MMMM d, yyyy") : undefined
-        }
-      >
-        <Button
-          icon={Plus}
-          className="primary"
-          onClick={() => editTask({ date })}
-        >
-          Add task
-        </Button>
-      </Heading>
-      {upcoming && (
-        <section className="row wrap mb-4">
-          <Field
-            type="date"
-            label="Plan for"
-            min={tom}
-            value={date}
-            onChange={set}
-          />
-          {[
-            ...new Set([
-              ...db.tasks.filter((t) => !t.deleted).map((t) => t.date),
-              ...Object.keys(db.plans),
-              ...Array.from({ length: 14 }, (_, i) => shift(tom, i)),
-            ]),
-          ]
-            .filter((d) => d >= tom && projected(db, d).length)
-            .sort()
-            .map((d) => (
-              <Button key={d} className="outline" onClick={() => set(d)}>
-                {format(parseISO(d), "MMM d")} · {projected(db, d).length}
-              </Button>
-            ))}
-        </section>
-      )}
-      <div className="split">
-        <div className="stack">
-          <Tasks key={date} date={date} />
-          <Priorities date={date} />
-        </div>
-        <Plan date={date} />
-      </div>
-    </>
-  );
-}
 export function Reflection({ day }) {
-  const { db, today, update, editTask } = useApp(),
+  const { db, today, update } = useApp(),
     date = day || today,
     p = db.reflections[date] || {},
     s = score(db, date),
@@ -739,11 +603,10 @@ export function Reflection({ day }) {
       .filter((h) => h.state === "Missed")
       .map((h) => h.title),
     tasks = tasksOn(db, date);
-  const study = hours(db, date),
-    manual = db.sessions.find((x) => x.id === "reflection" + date);
+  const study = hours(db, date);
   return (
     <>
-      {!day && <Heading title="Reflection" />}
+      {!day && <Heading title="Reflection" subtitle="What went well today, even in a small way?" />}
       <div className={day ? "stack" : "split"}>
         <section className="stack">
           <h2>Evening check-in</h2>
@@ -778,93 +641,24 @@ export function Reflection({ day }) {
               }
             />
           ))}
-          <details>
-            <summary>More details</summary>
-            <div className="stack mt-3">
-              {" "}
-              <div className="grid2">
-                <Field
-                  label="Additional study (h)"
-                  type="number"
-                  min="0"
-                  max="24"
-                  step="any"
-                  value={manual?.seconds / 3600 || ""}
-                  onChange={(v) =>
-                    update((b) => {
-                      b.sessions = b.sessions.filter(
-                        (x) => x.id !== "reflection" + date,
-                      );
-                      if (+v > 0 && +v <= 24)
-                        b.sessions.push({
-                          id: "reflection" + date,
-                          date,
-                          seconds: v * 3600,
-                          link: "",
-                        });
-                    })
-                  }
-                />
-                {[
-                  "Actual wake-up",
-                  "Actual bedtime",
-                  "Screen time (h)",
-                  "Exercise (min)",
-                ].map((label, i) => (
-                  <Field
-                    key={label}
-                    type={i < 2 ? "time" : "number"}
-                    min="0"
-                    step="any"
-                    label={label}
-                    value={p[label]}
-                    onChange={(v) =>
-                      update(
-                        (b) =>
-                          ((b.reflections[date] ??= {})[label] =
-                            i > 1 && i < 4 && v !== ""
-                              ? Math.max(0, Math.min(i === 2 ? 24 : 1440, +v))
-                              : v),
-                      )
-                    }
-                  />
-                ))}
-              </div>
-              {["Reason for unfinished tasks", "What went wrong today?"].map(
-                (label) => (
-                  <Field
-                    key={label}
-                    label={label}
-                    value={p[label]}
-                    onChange={(v) =>
-                      update((b) => ((b.reflections[date] ??= {})[label] = v))
-                    }
-                  />
-                ),
-              )}
-            </div>
-          </details>
+          <label className="field">
+            Journal
+            <textarea
+              rows={6}
+              placeholder="Write anything on your mind…"
+              value={p.journal ?? ""}
+              onChange={(e) =>
+                update((b) => ((b.reflections[date] ??= {}).journal = e.target.value))
+              }
+            />
+          </label>
           {tasks.some((t) => !t.done && !t.missed) && <h3>Unfinished tasks</h3>}
           {tasks
             .filter((t) => !t.done && !t.missed)
             .map((t) => (
               <div key={t.id} className="row wrap item">
                 <span className="grow">{t.title}</span>
-                <Button
-                  className="outline"
-                  onClick={() =>
-                    update(
-                      (b) =>
-                        (b.tasks.find((x) => x.id === t.id).date = shift(
-                          date,
-                          1,
-                        )),
-                    )
-                  }
-                >
-                  {date === today ? "Move to tomorrow" : "Move to next day"}
-                </Button>
-                <Button onClick={() => editTask(t)}>Reschedule</Button>
+
                 <Button
                   onClick={() =>
                     update(
@@ -889,18 +683,9 @@ export function Reflection({ day }) {
                   miss.slice(0, 2).join(" and ") +
                   ". "
                 : ""}
-              {miss.includes("Control screen time") ||
-              +p["Screen time (h)"] >
-                +(db.plans[date]?.screen ?? db.settings.screen)
-                ? "Put your phone away until your first focus session is complete."
-                : tasks.some((t) => !t.done)
-                  ? "Choose one unfinished task and give it the first 25 minutes tomorrow."
-                  : study < +(db.plans[date]?.study ?? db.settings.study)
-                    ? "Reserve a study block before your first break tomorrow."
-                    : "Keep your rhythm by setting tomorrow’s priorities now."}
             </p>
           </section>
-          <Priorities date={shift(date, 1)} />
+
         </div>
       </div>
     </>

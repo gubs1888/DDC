@@ -56,6 +56,7 @@ export default function Settings() {
     if (!file) return;
     try {
       const data = validate(JSON.parse(await file.text()));
+      if (data.setupPending) throw Error("Incomplete workspace");
       if (
         confirm(
           "Replace current records with this backup? A copy of the current data will download first.",
@@ -110,7 +111,7 @@ export default function Settings() {
           <Button
             className="primary"
             onClick={() => {
-              backup(db);
+              backup({ ...db, settings: { ...s, lastBackup: today } });
               update((b) => (b.settings.lastBackup = today));
             }}
           >
@@ -144,9 +145,7 @@ export default function Settings() {
                 setProtecting(false);
                 setNewPass("");
                 setProtectMsg("");
-                setStatusMsg(
-                  "Workspace is now encrypted with your password.",
-                );
+                setStatusMsg("Workspace is now encrypted with your password.");
               } catch (err) {
                 setProtectMsg(err.message);
               }
@@ -298,7 +297,7 @@ export default function Settings() {
             </Button>
           </details>
           <Link className="accent" to="/habits">
-            Manage habits and routines →
+            Manage habits →
           </Link>
           <Button
             className="outline"

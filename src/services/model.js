@@ -33,7 +33,7 @@ export const id = () => crypto.randomUUID();
 export const OPTIONAL_TARGETS = ["wake", "study", "screen", "exercise"];
 export const habits = [
   "Wake up on time",
-  "Complete study targets",
+  "Finish my top priority",
   "Control screen time",
   "Exercise or walk for 30 min",
   "Avoid procrastination",
@@ -60,13 +60,13 @@ export function fresh() {
       useCase: "study",
     },
     categories: [
-      "Academics",
-      "DSA",
-      "Development",
-      "AI/ML",
+      "Work",
+      "Learning",
+      "Home",
+      "Errands",
       "Health",
       "Personal",
-      "College",
+      "Finance",
       "Other",
     ],
     tasks: [],
@@ -152,44 +152,6 @@ export function consistency(db, today, days = 7) {
   }
   return { hit, total: Math.max(0, days - restDays), restDays };
 }
-export function occurs(r, d) {
-  if (!r.enabled || r.archived || d < r.date) return false;
-  const weekday = parseISO(d).getDay();
-  switch (r.repeat) {
-    case "Daily":
-      return true;
-    case "Weekdays":
-      return weekday > 0 && weekday < 6;
-    case "Weekends":
-      return weekday === 0 || weekday === 6;
-    case "Specific days":
-      return r.days.includes(weekday);
-    case "Every N days":
-      return diff(d, r.date) % r.interval === 0;
-    default:
-      return false;
-  }
-}
-export function instance(r, d) {
-  const { title, category, priority, minutes, subs, deadline, date } = r;
-  return {
-    title,
-    category,
-    priority,
-    minutes,
-    subs: subs.map((s) => ({ ...s, done: false })),
-    deadline: deadline ? shift(deadline, diff(d, date)) : "",
-    id: r.id + "@" + d,
-    routine: r.id,
-    date: d,
-  };
-}
-export function materialize(db, d) {
-  for (const r of db.routines) {
-    if (occurs(r, d) && !db.tasks.some((t) => t.id === r.id + "@" + d))
-      db.tasks.push(instance(r, d));
-  }
-}
 export function advance(db, today) {
   let d = db.last && db.last < today ? db.last : today;
   for (; d <= today; d = shift(d, 1)) {
@@ -197,7 +159,6 @@ export function advance(db, today) {
     if (d < today && !db.records[d].rest)
       for (const h of db.records[d].rows)
         if (h.state === "Pending") h.state = "Missed";
-    materialize(db, d);
   }
   db.last = today;
 }

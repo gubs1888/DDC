@@ -12,7 +12,6 @@ import {
   consistency,
   elapsed,
   finish,
-  occurs,
 } from "../src/services/model.js";
 import { validate, readLegacy } from "../src/services/storage.js";
 import { report } from "../src/services/analytics.js";
@@ -48,7 +47,7 @@ test("classification and preserved denominator", () => {
   assert.equal(rows(b, d)[6].state, "Missed");
   assert.equal(rows(b, tom)[0].state, "Pending");
 });
-test("reopen after multiple days, preserve planned and unfinished tasks and generate once", () => {
+test("reopen after multiple days, preserve saved tasks without generating recurring tasks", () => {
   const b = sample();
   const r = { date: d, enabled: true, repeat: "Daily", id: "r", subs: [] };
   b.routines.push(r);
@@ -56,15 +55,8 @@ test("reopen after multiple days, preserve planned and unfinished tasks and gene
   advance(b, d);
   advance(b, shift(d, 4));
   advance(b, shift(d, 4));
-  assert.equal(b.tasks.length, 6);
-  assert.equal(new Set(b.tasks.map((x) => x.id)).size, 6);
-  assert.equal(occurs({ ...r, repeat: "Weekends" }, tom), true);
-  assert.equal(occurs({ ...r, repeat: "Weekdays" }, tom), false);
-  assert.equal(
-    occurs({ ...r, repeat: "Every N days", interval: 3 }, shift(d, 3)),
-    true,
-  );
-  assert.equal(occurs({ ...r, repeat: "Specific days", days: [5] }, d), true);
+  assert.deepEqual(b.tasks, [{ date: tom, title: "Plan" }]);
+  assert.deepEqual(b.routines, [r]);
 });
 test("current streak tolerates today only and respects threshold", () => {
   const b = sample(6);
@@ -262,4 +254,33 @@ test("protectAccount encrypts an unprotected workspace while preserving data", a
   assert.equal(opened.tasks[0].title, "Keep me");
   await deleteAccount("strong-password-123");
   assert.equal(await read("unprotected"), null);
+});
+
+import {
+  addSupportingHabit,
+  habitWeek,
+  linked,
+  markHabit,
+  toggleLink,
+} from "../src/services/goalHabits.js";
+
+test("shared goal habits have one check-in and preserve earlier history", () => {
+  const db = sample();
+  const first = {}, second = {};
+  const count = db.records[d].rows.length;
+  addSupportingHabit(db, first, "Read daily", d);
+  addSupportingHabit(db, second, " read DAILY ", d);
+  assert.equal(db.records[d].rows.length, count + 1);
+  const id = first.habitLinks[0].habitId;
+  markHabit(db, d, id, "Completed");
+  assert.equal(habitWeek(db, second, id, d).at(-1).state, "Completed");
+  advance(db, tom);
+  toggleLink(first, id, tom);
+  assert.equal(linked(first, id, tom), false);
+  assert.equal(habitWeek(db, first, id, tom).at(-2).state, "Completed");
+  markHabit(db, tom, id, "Missed");
+  assert.equal(habitWeek(db, second, id, tom).at(-1).state, "Missed");
+  assert.equal(habitWeek(db, first, id, tom).at(-1).state, "Inactive");
+  markHabit(db, tom, id, "Missed");
+  assert.equal(habitWeek(db, second, id, tom).at(-1).state, "Pending");
 });

@@ -126,32 +126,36 @@ export default function Registration({ open }) {
       >
         <ValidatedInput
           label="Username"
+          placeholder="Choose a username"
           autoCapitalize="none"
           autoComplete="username"
-          placeholder="3–32 letters, numbers, dots, _ or -"
+
           {...field("username")}
           error={touched.username && errors.username}
         />
         <Field
           label="Display name"
+          placeholder="What should we call you?"
           {...field("name")}
-          placeholder="How should we greet you?"
+
           maxLength={60}
         />
         {!unlocked && (
           <>
             <ValidatedInput
               label="Password"
+              placeholder="At least 10 characters"
               type="password"
               minLength={10}
               maxLength={256}
               autoComplete="new-password"
-              placeholder="At least 10 characters"
+
               {...field("password")}
               error={touched.password && errors.password}
             />
             <ValidatedInput
               label="Confirm password"
+              placeholder="Enter your password again"
               type="password"
               maxLength={256}
               autoComplete="new-password"

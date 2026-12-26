@@ -39,7 +39,7 @@ export function Field({
         label={label}
         value={value ?? ""}
         onChange={onChange}
-        placeholder={label === "Bedtime" ? "23:00" : "07:00"}
+
         align={label === "Bedtime" ? "right" : undefined}
         required={props.required}
       />
@@ -67,32 +67,45 @@ export function Field({
     </label>
   );
 }
-export function Quick({ placeholder, add, children }) {
+export function Quick({ label, add, children, hidePlaceholder = false }) {
+  const inputId = React.useId();
   return (
-    <form
-      className="quick"
-      onSubmit={(e) => {
-        e.preventDefault();
-        const input = e.target.elements.namedItem("item");
-        if (input.value.trim()) {
-          add(input.value.trim());
-          input.value = "";
-        }
-      }}
-    >
-      <Plus />
-      <input
-        name="item"
-        aria-label={placeholder}
-        placeholder={placeholder}
-        required
-        maxLength={240}
-      />
-      {children}
-      <button aria-label="Submit" className="enter">
-        ↵
-      </button>
-    </form>
+    <div className="field">
+      <label htmlFor={inputId}>{label}</label>
+      <form
+        className="quick"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const input = e.target.elements.namedItem("item");
+          if (input.value.trim()) {
+            add(input.value.trim());
+            input.value = "";
+          }
+        }}
+      >
+        <Plus />
+        <input
+          name="item"
+          placeholder={
+            hidePlaceholder ? undefined : label === "Add a task" || label === "First task"
+              ? "What needs doing?"
+              : label === "New habit"
+                ? "e.g. Take a walk"
+                : label === "Add a goal"
+                  ? "e.g. Read a book this month"
+                  : "Enter a name"
+          }
+          id={inputId}
+
+          required
+          maxLength={240}
+        />
+        {children}
+        <button aria-label="Submit" className="enter">
+          ↵
+        </button>
+      </form>
+    </div>
   );
 }
 export function Modal({ title, children, close }) {
@@ -122,10 +135,11 @@ export function Modal({ title, children, close }) {
   );
 }
 export function Heading({ title, subtitle, children }) {
+  const { PageIcon } = useApp();
   return (
     <div className="row wrap mb-5 page-head">
       <div className="page-title mr-auto">
-        <h1>{title}</h1>
+        <h1><PageIcon aria-hidden="true" />{title}</h1>
         {subtitle && <span className="page-sub">{subtitle}</span>}
       </div>
       {children}
@@ -139,8 +153,6 @@ export function remove(update, fn) {
 export function DashboardOptions({ settings, change }) {
   const labels = {
     summary: "Progress overview",
-    priorities: "Top 3 priorities",
-    plan: "Time blocks and targets",
     discipline: "Daily discipline",
     reflection: "Evening reflection",
   };

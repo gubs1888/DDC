@@ -639,7 +639,8 @@ progress::-webkit-progress-value {
 
 /* Inputs */
 input,
-select {
+select,
+textarea {
   width: 100%;
   padding: 8px 10px;
   background: var(--card);
@@ -650,9 +651,19 @@ select {
   font-weight: 400;
 }
 
-input::placeholder {
-  color: var(--faint);
+textarea {
+  resize: vertical;
+  min-height: 120px;
+  line-height: 1.55;
 }
+
+textarea:focus,
+textarea:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+}
+
+
 
 .field {
   display: grid;
@@ -1918,4 +1929,129 @@ progress::-webkit-progress-bar {
   .account-tabs {
     margin-bottom: 16px;
   }
+}
+input::placeholder {color:var(--muted);opacity:1}
+.goal-habits{gap:14px}
+.goal-habits .row button{min-width:30px}
+.habit-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:7px}
+.habit-week a{flex-direction:column;gap:0;background:var(--soft);border-radius:7px;padding:4px 0;font-size:14px}
+.habit-week .day-Completed{color:var(--accent);background:var(--tint)}
+.habit-week .day-Missed{color:var(--danger,#cf5145)}
+.habit-week a:last-child{outline:1px solid var(--accent)}
+
+.focus-sky {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: var(--r-lg);
+  text-align: center;
+  padding: 16px 0 36px;
+  background: radial-gradient(circle at 90% 24%, #ffcc67 0 15px, #ffcc6733 16px 23px, transparent 24px),
+    linear-gradient(155deg, #ccece9, #e4e3ff 55%, #ffdfb8);
+}
+.dark .focus-sky {
+  background: radial-gradient(circle at 90% 24%, #ffdc91 0 15px, #ffdc9122 16px 23px, transparent 24px),
+    linear-gradient(155deg, #193e46, #36345c 55%, #694969);
+}
+.focus-sky svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+}
+.focus-sky .timer { padding: 0; line-height: 1.2; font-size: clamp(34px, 10vw, 46px); }
+.focus-sky strong { font-size: 12px; }
+.focus-today {
+  padding: 14px;
+  border-radius: var(--r-lg);
+  background: linear-gradient(115deg, var(--tint), color-mix(in srgb, #eab04d 13%, var(--card)));
+}
+.focus-today p { font-size: 13px; margin-top: 5px; }
+.focus-today svg { color: var(--warn); }
+.focus-today progress { margin-top: 10px; }
+.focus-today progress::-webkit-progress-value { background: linear-gradient(90deg, #238368, #50bb93); }
+
+/* Shared page colors keep navigation, headings and progress in sync. */
+:root {
+  --mint: #178665;
+  --sky: #3379c2;
+  --iris: #8060c9;
+  --sunset: #cc692e;
+  --rose: #bf5178;
+  --aqua: #12838d;
+}
+.dark {
+  --mint: #63d7ad;
+  --sky: #83bcff;
+  --iris: #baa2ff;
+  --sunset: #ffb465;
+  --rose: #ff94b1;
+  --aqua: #61cfd8;
+}
+[data-page] { --tone: var(--mint); }
+[data-page="Analytics"] { --tone: var(--sky); }
+[data-page="Reflection"] { --tone: var(--iris); }
+[data-page="Goals"] { --tone: var(--rose); }
+[data-page="Deep Focus"], [data-page="Calendar"] { --tone: var(--sunset); }
+[data-page="Settings"], [data-page="Habits"] { --tone: var(--aqua); }
+nav a[data-page] svg { color: var(--tone); opacity: 1; }
+nav a[data-page].active {
+  background: color-mix(in srgb, var(--tone) 12%, var(--card));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 23%, transparent);
+}
+.page-head {
+  padding: clamp(12px, 2vw, 20px);
+  border: 1px solid color-mix(in srgb, var(--tone) 20%, var(--line));
+  border-radius: 14px;
+  background:
+    radial-gradient(ellipse at top right, color-mix(in srgb, var(--sunset) 13%, transparent), transparent 53%),
+    linear-gradient(115deg, color-mix(in srgb, var(--tone) 15%, var(--card)), var(--card));
+}
+.page-title h1 { display: flex; align-items: center; gap: 10px; overflow-wrap: anywhere; }
+.page-title h1 svg {
+  flex: none;
+  width: 1.55em;
+  height: 1.55em;
+  padding: .31em;
+  border-radius: 32%;
+  color: color-mix(in srgb, var(--tone) 80%, var(--ink));
+  background: color-mix(in srgb, var(--tone) 13%, var(--card));
+}
+.page-title .page-sub { font-family: inherit; color: color-mix(in srgb, var(--ink) 80%, transparent); }
+article section > h2:first-child, .reflection h2 {
+  color: color-mix(in srgb, var(--tone) 55%, var(--ink));
+}
+.stats, .metrics {
+  background-image: linear-gradient(112deg,
+    color-mix(in srgb, var(--mint) 9%, var(--card)),
+    color-mix(in srgb, var(--sky) 8%, var(--card)),
+    color-mix(in srgb, var(--sunset) 10%, var(--card)));
+}
+.stats > div:nth-child(2) .Completed { background: var(--sky); }
+.stats .streak-num { color: color-mix(in srgb, var(--sunset) 77%, var(--ink)); }
+.goal-habits .badge, .habit-week .day-Completed {
+  background: color-mix(in srgb, var(--mint) 16%, var(--card));
+  color: color-mix(in srgb, var(--mint) 58%, var(--ink));
+}
+.habit-week .day-Rest { background: color-mix(in srgb, var(--iris) 17%, var(--card)); }
+.habit-week .day-Missed { background: color-mix(in srgb, var(--rose) 12%, var(--card)); }
+.account, .intro {
+  background:
+    radial-gradient(ellipse at 8% 8%, color-mix(in srgb, var(--mint) 13%, transparent), transparent 48%),
+    radial-gradient(ellipse at 95% 85%, color-mix(in srgb, var(--iris) 12%, transparent), transparent 50%);
+}
+.account section, .intro .steps section {
+  border-top: 3px solid var(--mint);
+  box-shadow: 0 12px 36px #172c2510;
+}
+.intro .steps section:nth-child(2) { border-color: var(--sky); }
+.intro .steps section:nth-child(3) { border-color: var(--iris); }
+.account .choice[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--mint) 14%, var(--card));
+  border-color: var(--mint);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tick.checked { animation: check-in .24s ease-out; }
+  @keyframes check-in { 50% { transform: scale(1.13); } }
 }

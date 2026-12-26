@@ -1,11 +1,4 @@
-import {
-  advance,
-  clock,
-  fresh,
-  id,
-  valid,
-  OPTIONAL_TARGETS,
-} from "./model.js";
+import { advance, clock, fresh, id, valid, OPTIONAL_TARGETS } from "./model.js";
 const oldKeys = ["ddc-v3", "ddc2", "discipline-v1"];
 export const hasLegacy = () =>
   oldKeys.some((k) => localStorage.getItem(k) !== null);
@@ -23,6 +16,12 @@ function migrate(db) {
       const importTask = (t, date) => {
         const title = typeof t === "string" ? t : t?.title || t?.text;
         if (typeof title !== "string" || !title.trim() || !valid(date)) return;
+        if (
+          typeof t.category === "string" &&
+          t.category.trim() &&
+          !db.categories.includes(t.category)
+        )
+          db.categories.push(t.category);
         db.tasks.push({
           id: id(),
           title,
@@ -138,6 +137,10 @@ export function validate(db) {
         +g.target > 0 &&
         Array.isArray(g.links),
     );
+    if (g.habitLinks !== undefined)
+      list(g.habitLinks, (l) =>
+        check(str(l.habitId) && valid(l.from) && (!l.until || valid(l.until))),
+      );
     list(g.milestones, (m) => check(str(m.title)));
   });
   for (const name of ["records", "plans", "reflections"]) {

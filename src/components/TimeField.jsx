@@ -24,14 +24,14 @@ export function TimeField({
   value,
   defaultValue,
   onChange,
-  placeholder = "00:00",
+
   align,
   required,
 }) {
   const inputId = useId();
   const controlled = value !== undefined;
   const [inner, setInner] = useState(defaultValue || "");
-  const current = controlled ? value ?? "" : inner;
+  const current = controlled ? (value ?? "") : inner;
   const [open, setOpen] = useState(false);
   const wrapRef = useRef(null);
   const norm = isTime(normalizeTime(current)) ? normalizeTime(current) : "";
@@ -69,7 +69,8 @@ export function TimeField({
           inputMode="numeric"
           name={name}
           className="time-input"
-          placeholder={placeholder}
+          placeholder="HH:MM"
+
           value={current}
           onChange={(e) => commit(e.target.value)}
           onBlur={() => {
