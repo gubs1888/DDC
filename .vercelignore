@@ -1,0 +1,8 @@
+.agents
+.aws
+.codex
+.git
+node_modules
+dist
+tests
+.env*

@@ -1,0 +1,201 @@
+import "fake-indexeddb/auto";
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  fresh,
+  advance,
+  rows,
+  clock,
+  shift,
+  score,
+  streak,
+  elapsed,
+  finish,
+  occurs,
+} from "../src/services/model.js";
+import { validate, readLegacy } from "../src/services/storage.js";
+import { report } from "../src/services/analytics.js";
+const d = "2026-12-25",
+  tom = shift(d, 1);
+function sample(n = 0) {
+  const b = fresh();
+  advance(b, d);
+  b.records[d].tracked = true;
+  rows(b, d)
+    .slice(0, n)
+    .forEach((h) => (h.state = "Completed"));
+  return b;
+}
+test("local midnight and leap year", () => {
+  assert.equal(clock("Asia/Kolkata", new Date("2026-12-25T18:30Z")).today, tom);
+  assert.equal(shift("2024-03-01", -1), "2024-02-29");
+});
+test("classification and preserved denominator", () => {
+  for (const [n, label] of [
+    "Requires Attention",
+    "Needs Improvement",
+    "Good",
+    "Very Good",
+    "Excellent",
+  ].entries())
+    assert.equal(score(sample(n + 3), d).label, label);
+  const b = sample(5);
+  advance(b, tom);
+  rows(b, tom).pop();
+  assert.equal(score(b, d).total, 7);
+  assert.equal(score(b, tom).total, 6);
+  assert.equal(rows(b, d)[6].state, "Missed");
+  assert.equal(rows(b, tom)[0].state, "Pending");
+});
+test("reopen after multiple days, preserve planned and unfinished tasks and generate once", () => {
+  const b = sample();
+  const r = { date: d, enabled: true, repeat: "Daily", id: "r", subs: [] };
+  b.routines.push(r);
+  b.tasks.push({ date: tom, title: "Plan" });
+  advance(b, d);
+  advance(b, shift(d, 4));
+  advance(b, shift(d, 4));
+  assert.equal(b.tasks.length, 6);
+  assert.equal(new Set(b.tasks.map((x) => x.id)).size, 6);
+  assert.equal(occurs({ ...r, repeat: "Weekends" }, tom), true);
+  assert.equal(occurs({ ...r, repeat: "Weekdays" }, tom), false);
+  assert.equal(
+    occurs({ ...r, repeat: "Every N days", interval: 3 }, shift(d, 3)),
+    true,
+  );
+  assert.equal(occurs({ ...r, repeat: "Specific days", days: [5] }, d), true);
+});
+test("current streak tolerates today only and respects threshold", () => {
+  const b = sample(6);
+  advance(b, tom);
+  assert.equal(streak(b, tom).current, 1);
+  b.settings.threshold = 90;
+  assert.equal(streak(b, tom).current, 0);
+  b.settings.threshold = 80;
+  assert.deepEqual(streak(b, shift(d, 2)), { current: 0, longest: 1 });
+});
+test("unrecorded days excluded, explicit zero included", () => {
+  const b = sample(7);
+  advance(b, shift(d, 2));
+  assert.equal(report(b, d, shift(d, 2), shift(d, 2)).average, 100);
+  b.records[tom].tracked = true;
+  assert.equal(report(b, d, shift(d, 2), shift(d, 2)).average, 50);
+});
+test("timestamp recovery caps countdown time", () => {
+  const b = sample();
+  b.timer = { start: 1000, elapsed: 2000, limit: 60000 };
+  assert.equal(elapsed(b.timer, 3000), 4000);
+  finish(b, 100000);
+  assert.equal(b.sessions[0].seconds, 60);
+  assert.equal(b.timer, null);
+});
+test("backup round trip and invalid data", () => {
+  const b = sample();
+  assert.deepEqual(validate(JSON.parse(JSON.stringify(b))), b);
+  assert.throws(() => validate({ ...b, tasks: [null] }));
+});
+test("legacy storage kept, import once", () => {
+  const map = new Map([
+    ["ddc2", JSON.stringify({ tasks: [{ title: "Legacy", date: d }] })],
+  ]);
+  global.localStorage = {
+    getItem: (k) => map.get(k) ?? null,
+    setItem: (k, v) => map.set(k, v),
+  };
+  assert.equal(readLegacy().tasks.length, 1);
+  assert.equal(readLegacy().tasks.length, 1);
+  assert.ok(map.has("ddc2"));
+});
+
+test("local accounts isolate records, reject a wrong password, and allow clean username reuse", async () => {
+  const { createAccount, login, deleteAccount, signOut, save, resume } =
+    await import("../src/services/accounts.js");
+  const memory = () => {
+    const m = new Map();
+    return {
+      getItem: (k) => m.get(k) ?? null,
+      setItem: (k, v) => m.set(k, v),
+      removeItem: (k) => m.delete(k),
+    };
+  };
+  global.localStorage = memory();
+  global.sessionStorage = memory();
+  const secret = "long test password";
+  const a = await createAccount("first", secret, fresh());
+  a.settings.name = "Private name";
+  await save(a);
+  assert.equal(localStorage.getItem("ddc:account:1:first"), null);
+  const { read } = await import("../src/services/workspaces.js");
+  const record = await read("first");
+  assert.equal(record.mode, "encrypted");
+  assert.ok(!new TextDecoder().decode(record.data).includes("Private name"));
+  assert.ok(!JSON.stringify(record).includes(secret));
+  assert.equal((await resume()).settings.name, "Private name");
+  signOut();
+  assert.equal(await resume(), null);
+  await assert.rejects(login("first", "bad"));
+  await assert.rejects(createAccount("FIRST", secret, fresh()));
+  await createAccount("second", secret, fresh());
+  await assert.rejects(deleteAccount("bad"));
+  await deleteAccount(secret);
+  assert.equal(await resume(), null);
+  assert.equal((await login("first", secret)).settings.name, "Private name");
+  await deleteAccount(secret);
+  await assert.rejects(login("first", secret));
+  assert.equal(
+    (await createAccount("first", secret, fresh())).settings.name,
+    "",
+  );
+});
+
+test("old encrypted account moves only after a validated unlock", async () => {
+  const { login, signOut } = await import("../src/services/accounts.js");
+  const { derive, newSalt, seal } = await import("../src/services/crypto.js");
+  const { read } = await import("../src/services/workspaces.js");
+  signOut();
+  const user = "migrating",
+    salt = newSalt(),
+    secret = "test migration",
+    key = await derive(secret, salt);
+  const db = fresh();
+  advance(db, clock(db.settings.zone).today);
+  db.settings.name = "Keep this";
+  const { nonce, data } = await seal({ user, salt, key }, db);
+  const original = JSON.stringify({
+    salt,
+    nonce: Buffer.from(nonce).toString("base64"),
+    data: Buffer.from(data).toString("base64"),
+  });
+  const name = "ddc:account:1:" + user;
+  localStorage.setItem(name, original);
+  await assert.rejects(login(user, "wrong"));
+  assert.equal(localStorage.getItem(name), original);
+  assert.equal((await login(user, secret)).settings.name, "Keep this");
+  assert.equal(localStorage.getItem(name), null);
+  assert.ok((await read(user)).revision);
+  signOut();
+  assert.equal((await login(user, secret)).settings.name, "Keep this");
+});
+test("large workspaces, queued writes, stale tabs and passwordless deletion", async () => {
+  const { createAccount, resume, deleteAccount, save } =
+    await import("../src/services/accounts.js");
+  const { write, read } = await import("../src/services/workspaces.js");
+  const db = await createAccount("large", null, fresh());
+  db.reflections[db.last] = { note: "x".repeat(6 * 1024 * 1024) };
+  const first = save(db);
+  await Promise.all([
+    first,
+    save({ ...db, settings: { ...db.settings, name: "Last edit" } }),
+  ]);
+  const latest = await resume();
+  assert.equal(latest.settings.name, "Last edit");
+  assert.equal(latest.reflections[db.last].note.length, 6 * 1024 * 1024);
+  await assert.rejects(
+    write("large", "stale", { workspace: db }),
+    /Another tab/,
+  );
+  assert.equal((await read("large")).workspace.settings.name, "Last edit");
+  await assert.rejects(deleteAccount("wrong"));
+  await deleteAccount("large");
+  assert.equal(await read("large"), null);
+});
